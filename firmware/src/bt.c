@@ -140,8 +140,8 @@ static const char *bt_vname(uint32_t v)
     if (bt_up != BT_RUN)
         return bt_up == BT_NOSEG ? "MISSING" : bt_up == BT_FAIL ? "FAILED" : "ON";   /* (V10.7.10: was NO SEG; REINSTALL
                                                          * is wider than a card's value, 54 px of 49) */
-    if (v == 3u) {                                        /* (bt-host) HOST: SCAN, a link coming up, CONN, or the last
-                                                         * failure: E + the fail nibble */
+    if (v == 2u) {                                        /* (bt-host) the menu's value 2 is HOST: SCAN, a link coming
+                                                         * up, CONN, or the last failure: E + the fail nibble */
         uint32_t c = bt_hw_cstate(), s = c & 3u, f = c >> 4 & 15u;
         str_cpy(bt_val, s == 3u ? "CONN" : s ? "LINK" : f ? "SCAN!" : "SCAN", sizeof bt_val);
         return bt_val;
