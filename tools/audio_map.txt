@@ -85,7 +85,9 @@ autosave_poll 528 text autosave_sig proj_pack proj_packed_size project_capture s
 autosave_sig 414 text as_mix mom_base motion_base_value motion_djf_value
 bar_cells 718 text cv_rect cv_rrect cv_text_on lz_note seq_src step_accents_of step_lanes_of step_on tsel_p
 batt_shown 66 text
-bcen_fail 96 bt
+bcen_fail 102 bt
+bcen_pair 164 bt ble_ll_send
+bcen_secure 124 bt bcen_pair ble_ll_start_enc
 beat_real 38 text
 beat_samples 48 text
 being_lines 304 text bg_outline bg_ring bg_sin heat_col
@@ -103,28 +105,33 @@ ble_att_midi_packet 538 bt att_midi_in bm_emit bm_sx_put
 ble_ccm_block 62 bt
 ble_ccm_ctr 82 bt ble_aes128 ble_ccm_block
 ble_ccm_mic 176 bt ble_aes128 ble_ccm_block
-ble_central_cancel 78 bt ble_ll_disconnect hw_stop ll_idle
-ble_central_connect 1188 bt ble_hw_adv_stop hw_adr hw_link_open hw_stop llc_rand32 memcpy
+ble_central_cancel 80 bt ble_ll_disconnect hw_stop ll_idle
+ble_central_connect 1242 bt ble_hw_adv_stop hw_adr hw_link_open hw_stop llc_rand32 memcpy
 ble_chmap_set 58 bt
 ble_e_le 60 bt ble_aes128
-ble_enable 142 bt ble_hw_adv_stop ble_ll_disconnect hw_stop
-ble_host_connected 162 bt gc_send
-ble_hw_adv_stop 48 bt hw_stop
+ble_enable 140 bt ble_hw_adv_stop ble_ll_disconnect hw_stop
+ble_gattc_retry 26 bt gc_send
+ble_host_connected 218 bt ble_ll_start_enc gc_send
+ble_host_encrypted 352 bt ble_gattc_retry ble_hw_rand ble_ll_addrs ble_ll_send smp_init_keys_if_done smp_own_irk
+ble_hw_adv_stop 44 bt hw_stop
 ble_hw_rand 56 bt
 ble_ll_addrs 56 bt
-ble_ll_conn_update 160 bt llc_update
-ble_ll_disconnect 138 bt ll_ctrl
-ble_ll_hw_event_end 1854 bt bcen_fail ble_app_midi_peek ble_ll_disconnect ble_ll_send gc_send ll_close_by ll_ctrl ll_version_send llc_update
-ble_ll_scan 126 bt ble_hw_adv_stop hw_stop ll_adv_start
+ble_ll_conn_update 158 bt llc_update
+ble_ll_disconnect 136 bt ll_ctrl
+ble_ll_hw_event_end 2146 bt bcen_fail ble_app_midi_peek ble_gattc_retry ble_ll_disconnect ble_ll_send gc_send ll_close_by ll_ctrl ll_rx_ctrl ll_version_send llc_enc_req llc_update
+ble_ll_scan 124 bt ble_hw_adv_stop hw_stop ll_adv_start
 ble_ll_scan_take 64 bt
 ble_ll_send 184 bt
 ble_ll_set_adv_data 56 bt ll_adv_pdu ll_adv_start
+ble_ll_start_enc 84 bt
 ble_midi_ready 70 bt
-ble_scan_add 1012 bt
-ble_scan_age 76 bt
-ble_scan_list 88 bt
-ble_wl82_event_irq 1512 bt ble_host_connected ble_ll_hw_event_end cb_channels fm1_ble_event_tail hw_rx_adv_late hw_rx_init hw_rx_scan hw_rx_service ll_conn_begin
-ble_wl82_rx_irq 1302 bt ble_ccm_ctr ble_ccm_mic hw_adv_find hw_adv_parse hw_rx_adv hw_rx_init hw_rx_scan hw_rx_service ll_close_by
+ble_scan_add 1038 bt
+ble_scan_age 90 bt
+ble_scan_list 94 bt
+ble_smp_c1 208 bt ble_e_le
+ble_smp_s1 56 bt ble_e_le
+ble_wl82_event_irq 1442 bt ble_host_connected ble_ll_hw_event_end cb_channels fm1_ble_event_tail hw_rx_adv_late hw_rx_init hw_rx_scan hw_rx_service ll_conn_begin
+ble_wl82_rx_irq 1274 bt ble_ccm_ctr ble_ccm_mic hw_adv_find hw_adv_parse hw_rx_adv hw_rx_init hw_rx_scan hw_rx_service ll_close_by
 bm_emit 86 bt att_midi_in
 bm_sx_put 124 bt att_midi_in
 bn_on 52 text
@@ -140,11 +147,11 @@ bt_hw_status 24 text bt_seg_status
 bt_midi_rx 32 bt fm1_icfg fm1_irq_off fm1_irq_on midi_enqueue
 bt_seg_enable 152 bt ble_enable ble_ll_scan fm1_ble_irqs_hold
 bt_seg_host_cancel 20 bt ble_central_cancel fm1_ble_irqs_hold
-bt_seg_host_go 126 bt ble_central_connect ble_scan_list fm1_ble_irqs_hold
+bt_seg_host_go 130 bt ble_central_connect ble_scan_list fm1_ble_irqs_hold
 bt_seg_host_n 10 bt
 bt_seg_host_poll 102 bt ble_ll_scan_take ble_scan_add ble_scan_age
 bt_seg_host_state 36 bt
-bt_seg_start 4616 bt ! ble_enable ble_ll_set_adv_data fm1_bbp fm1_bbp_win_rd fm1_bbp_win_wr fm1_ble_irqs_hold fm1_rf_cal_bank fm1_rf_field fm1_rfc_anl_field fm1_rfc_before_187 fm1_rfc_cal_att fm1_rfc_get fm1_rfc_is187 fm1_rfc_lut fm1_rfc_rn_en fm1_rfspi
+bt_seg_start 4556 bt ! ble_enable ble_ll_set_adv_data fm1_bbp fm1_bbp_win_rd fm1_bbp_win_wr fm1_ble_irqs_hold fm1_rf_cal_bank fm1_rf_field fm1_rfc_anl_field fm1_rfc_before_187 fm1_rfc_cal_att fm1_rfc_get fm1_rfc_is187 fm1_rfc_lut fm1_rfc_rn_en fm1_rfspi
 bt_seg_status 52 bt ble_midi_ready
 bt_set 66 text memset
 bt_start 290 text bt_get bt_hw_enable bt_hw_seg bt_seg_start bt_set fm1_adc_read fm1_wdt_feed irq_save memset seg_missing settings_save ui_message
@@ -563,12 +570,12 @@ fm1_mc_park 96 text fm1_mc_hold
 fm1_p33_read 68 text fm1__p33_xfer
 fm1_power_field 80 text fm1__p33_op fm1_p33_read
 fm1_rf_burst_run 36 ram_text *
-fm1_rf_cal_bank 62 bt
+fm1_rf_cal_bank 52 bt
 fm1_rf_field 72 bt
 fm1_rfc_adc_peak 54 bt fm1_bbp_win_rd fm1_bbp_win_wr
 fm1_rfc_anl_field 62 bt
 fm1_rfc_anl_rxdc 82 bt
-fm1_rfc_before_187 1992 bt fm1_bbp_win_wr fm1_rfc_adc_peak fm1_rfc_anl_rxdc fm1_rfc_cal_att fm1_rfc_cca_for_trim fm1_rfc_dem fm1_rfc_en_set fm1_rfc_get fm1_rfc_loop_test fm1_rfc_phy_rst fm1_rfc_tx_set fm1_rfc_vga_gain
+fm1_rfc_before_187 1968 bt fm1_bbp_win_wr fm1_rfc_adc_peak fm1_rfc_anl_rxdc fm1_rfc_cal_att fm1_rfc_cca_for_trim fm1_rfc_dem fm1_rfc_en_set fm1_rfc_get fm1_rfc_loop_test fm1_rfc_phy_rst fm1_rfc_tx_set fm1_rfc_vga_gain
 fm1_rfc_cal_att 92 bt
 fm1_rfc_cca_for_trim 86 bt fm1_bbp fm1_bbp_win_rd fm1_bbp_win_wr
 fm1_rfc_dem 242 bt fm1_bbp_win_rd fm1_bbp_win_wr
@@ -692,7 +699,7 @@ gbass_root 50 text gtone
 gbass_tone 80 bt giv
 gc_descs 66 bt
 gc_req_range 56 bt
-gc_send 102 bt ble_ll_send
+gc_send 100 bt ble_ll_send
 gch 30 text gr
 gchord 24 text gci
 gchord_at 894 text gchord giv gtone
@@ -902,19 +909,19 @@ hum_pm 26 text hum_rnd
 hum_rnd 24 text
 hw_adr 32 bt
 hw_adv_buffer 70 bt
-hw_adv_find 136 bt hw_adv_parse
-hw_adv_parse 302 bt
-hw_adv_program 504 bt hw_adv_buffer hw_link_open
+hw_adv_find 134 bt hw_adv_parse
+hw_adv_parse 300 bt
+hw_adv_program 498 bt hw_adv_buffer hw_link_open
 hw_freq 48 bt
-hw_init_take 222 bt
+hw_init_take 218 bt
 hw_link_open 342 bt hw_stop
-hw_rx_adv 984 bt ble_chmap_set ble_host_connected cb_channels hw_adv_parse hw_adv_program hw_rx_wipe ll_conn_begin ll_params_ok
+hw_rx_adv 992 bt ble_chmap_set ble_host_connected cb_channels hw_adv_parse hw_adv_program hw_rx_wipe ll_conn_begin ll_params_ok
 hw_rx_adv_late 110 bt hw_adv_find hw_adv_parse hw_rx_adv
 hw_rx_init 84 bt hw_init_take
 hw_rx_scan 128 bt hw_scan_take
-hw_rx_service 7028 bt att_len att_range att_uuid16 bcen_fail ble_aes128 ble_app_state ble_att_midi_packet ble_ccm_ctr ble_ccm_mic ble_chmap_set ble_e_le ble_hw_rand ble_ll_addrs ble_ll_conn_update ble_ll_send gc_descs gc_req_range gc_send hw_rx_adv_late ll_close_by ll_ctrl ll_features ll_lengths ll_params_ok ll_reject ll_version_send memcpy sig_conn_params sig_send smp_c1
+hw_rx_service 6108 bt att_len att_range att_uuid16 bcen_fail bcen_secure ble_app_state ble_att_midi_packet ble_ccm_ctr ble_ccm_mic ble_gattc_retry ble_hw_rand ble_ll_conn_update ble_ll_send ble_ll_start_enc ble_smp_s1 gc_descs gc_req_range gc_send hw_rx_adv_late ll_close_by ll_rx_ctrl sig_conn_params sig_send smp_c1 smp_init_fail smp_init_keys_if_done
 hw_rx_wipe 56 bt
-hw_scan_take 394 bt ble_hw_rand
+hw_scan_take 390 bt ble_hw_rand
 hw_stop 132 bt
 init_sound_of 202 text fm6_set_patch fm6_unpack load_begin load_end set_engine_of trk_engp vel_at_route
 ink_in 28 text text_ink
@@ -1002,16 +1009,19 @@ live_rec_sel 62 text seq_counting
 live_swap 68 text trk_index
 ll_adv_pdu 66 bt
 ll_adv_start 84 bt hw_adv_program memcpy
-ll_close_by 198 bt ble_app_state ble_hw_adv_stop
-ll_conn_begin 218 bt
+ll_close_by 262 bt ble_app_state ble_hw_adv_stop
+ll_conn_begin 216 bt
 ll_ctrl 92 bt
 ll_features 56 bt ll_ctrl
 ll_idle 30 bt ll_adv_start
 ll_lengths 154 bt
 ll_params_ok 48 bt
 ll_reject 56 bt ll_ctrl
+ll_rx_ctrl 2138 bt ble_aes128 ble_chmap_set ble_host_encrypted ble_hw_rand ble_ll_conn_update ll_close_by ll_ctrl ll_features ll_lengths ll_params_ok ll_reject ll_version_send llc_enc_failed llc_enc_req memcpy
 ll_scan_start 462 bt hw_link_open
 ll_version_send 66 bt ll_ctrl
+llc_enc_failed 104 bt bcen_pair
+llc_enc_req 176 bt ble_hw_rand ll_ctrl
 llc_rand32 44 bt ble_hw_rand
 llc_update 244 bt ll_ctrl llc_rand32 memcpy
 lm_hits 30 text
@@ -1630,7 +1640,10 @@ slicer_bus_tr 96 text sl_enter sl_seg_tr slicer_on
 slicer_drop 26 text
 slicer_fx 32 text slicer_on
 slicer_on 50 text
-smp_c1 238 bt ble_e_le ble_ll_addrs
+smp_c1 86 bt ble_ll_addrs ble_smp_c1
+smp_init_fail 94 bt bcen_fail ble_ll_send
+smp_init_keys_if_done 274 bt ble_hw_rand ble_ll_addrs ble_ll_send smp_own_irk
+smp_own_irk 64 bt ble_aes128 ble_ll_addrs
 snd_own 64 text snd_sig
 snd_sig 122 text param_kept
 soft_knee 90 text

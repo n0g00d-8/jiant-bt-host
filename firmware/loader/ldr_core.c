@@ -47,7 +47,7 @@
 #define LDR_NSEC ((LDR_APP_HI - LDR_APP_LO) >> 12)
 #define LDR_FL_MAX 0x100000u                    /* flash.bin: at most the 1 MiB part */
 #define LDR_BT_LO 0xEA000u                      /* (V10.12) the Bluetooth segment (hal/fm1_flash.h FL_EXT_*) */
-#define LDR_BT_HI 0xFC000u
+#define LDR_BT_HI 0xFD000u
 #define LDR_BT_TYPE 200u                        /* its UFW entry, "bt.bin" */
 #define LDR_BT_MAGIC 0x3154424Au                /* "JBT1": its header's first word (firmware/bt/bt_seg.c bt_head) */
 #define LDR_BT_NSEC ((LDR_BT_HI - LDR_BT_LO) >> 12)
@@ -267,7 +267,7 @@ static int ldr_session(void)
         uint8_t r[80];
         if (s - 0x1000u >= LDR_DATA_LO && s - 0x1000u < LDR_DATA_HI)
             continue;                                    /* Felucca's store: user data that may look like one */
-        if (s - 0x1000u >= 0xEA000u && s - 0x1000u < 0xFC000u)
+        if (s - 0x1000u >= 0xEA000u && s - 0x1000u < 0xFD000u)
             continue;                                    /* (V10.11) the Bluetooth segment: code, never a record */
         if (ldr_fread(s - 0x100u, r, 80))
             break;
