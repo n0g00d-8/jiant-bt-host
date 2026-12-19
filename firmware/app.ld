@@ -30,7 +30,7 @@ MEMORY
                                                            * buffers moved to LOWBUF): the delay's, the reverbs' and the
                                                            * chorus's block code in RAM, out of the I-cache the engines share) */
     NOINIT (rw)  : ORIGIN = 0x01C7C000, LENGTH = 0x3D50
-    BTSEG  (rx)  : ORIGIN = 0x020E6000, LENGTH = 0x13000  /* (V10.12) flash 0xEA000..0xFCFFF (hal/fm1_flash.h FL_EXT_*): the
+    BTSEG  (rx)  : ORIGIN = 0x020E6000, LENGTH = 0x12000  /* (V10.12) flash 0xEA000..0xFBFFF (hal/fm1_flash.h FL_EXT_*): the
                                                            * Bluetooth segment, read in place through the plain XIP window */
     C2SEG  (rx)  : ORIGIN = 0x020C4000, LENGTH = 0x8000   /* (seg2) flash 0xC8000..0xCFFFF (hal/fm1_flash.h FL_SEG2_*): the
                                                            * second code segment, run in place through the plain XIP
