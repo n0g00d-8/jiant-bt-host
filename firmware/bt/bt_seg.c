@@ -153,6 +153,7 @@ int bt_seg_start(const uint8_t addr[6])
  * the state: for src/bt.c through src/bt_hw.c. Its zeroed RAM sits in the pool (app.ld) */
 static struct ble_scan_tab bs_tab;
 static uint32_t bs_age;
+static uint8_t bs_try;                        /* (debug 2026-12-19) connects started, [31:24] of host_state */
 void bt_seg_host_poll(void)
 {
     uint8_t pdu[40];
@@ -183,6 +184,8 @@ uint32_t bt_seg_host_go(uint32_t i)
     fm1_ble_irqs_hold(1);                     /* (called like ble_enable: its own ble_ll calls hold them too) */
     rc = (uint32_t)ble_central_connect(&p);
     fm1_ble_irqs_hold(0);
+    if (rc && bs_try < 255u)
+        bs_try++;                             /* (debug 2026-12-19) the connects started, shown by host_state */
     return rc;
 }
 void bt_seg_host_cancel(void)                 /* stop initiating / leave our central link */
@@ -197,7 +200,7 @@ void bt_seg_host_cancel(void)                 /* stop initiating / leave our cen
 uint32_t bt_seg_host_state(void)
 {
     return (uint32_t)ble_central_state() | (uint32_t)ble_central_fail() << 4 |
-           (uint32_t)ble_central_code() << 8;
+           (uint32_t)ble_central_code() << 8 | (uint32_t)bs_try << 24;
 }
 uint32_t bt_seg_host_n(void)                    /* (debug 2026-12-19) the scan table's BLE-MIDI entry count */
 {

@@ -140,10 +140,10 @@ bt_hw_status 24 text bt_seg_status
 bt_midi_rx 32 bt fm1_icfg fm1_irq_off fm1_irq_on midi_enqueue
 bt_seg_enable 152 bt ble_enable ble_ll_scan fm1_ble_irqs_hold
 bt_seg_host_cancel 20 bt ble_central_cancel fm1_ble_irqs_hold
-bt_seg_host_go 112 bt ble_central_connect ble_scan_list fm1_ble_irqs_hold
+bt_seg_host_go 126 bt ble_central_connect ble_scan_list fm1_ble_irqs_hold
 bt_seg_host_n 10 bt
 bt_seg_host_poll 102 bt ble_ll_scan_take ble_scan_add ble_scan_age
-bt_seg_host_state 24 bt
+bt_seg_host_state 36 bt
 bt_seg_start 4616 bt ! ble_enable ble_ll_set_adv_data fm1_bbp fm1_bbp_win_rd fm1_bbp_win_wr fm1_ble_irqs_hold fm1_rf_cal_bank fm1_rf_field fm1_rfc_anl_field fm1_rfc_before_187 fm1_rfc_cal_att fm1_rfc_get fm1_rfc_is187 fm1_rfc_lut fm1_rfc_rn_en fm1_rfspi
 bt_seg_status 52 bt ble_midi_ready
 bt_set 66 text memset
@@ -557,7 +557,7 @@ fm1_irq_off 4 text
 fm1_irq_on 6 text
 fm1_lcd_wait 48 text
 fm1_led_dim_level 40 text
-fm1_main 9910 text ! autosave_poll autosave_sig bg_energy boot_splash bt_get bt_hw_cstate bt_hw_enable bt_hw_seg bt_seg_host_cancel bt_seg_host_go bt_seg_host_poll bt_set bt_start chain_defaults chain_valid chord_say cpu_clock cpu_lost cur_page cv_begin cv_blit cv_text dbg_boot dlg_on draw_confirm draw_text_box ed_service fav_rows_new favorite_set fl_far fm1__sr_bits fm1_adc_read fm1_audio_stop fm1_delay_ms fm1_enter_uboot fm1_guard_enable fm1_guard_lock_top fm1_led_dim_level fm1_mc_hold fm1_wdt_feed fm6_init fvb_boot fxg_chorus fxg_delay fxg_dist fxg_master fxg_reverb graph_adsr graph_eco graph_lfo home_param home_vis irq_save jam_load large_kind lcd_init lcd_panel_apply lcd_panel_is_b lcd_power lcd_sync ly_word macro_dice master_lvl master_poll memcpy memset mx_defaults name_on og_cos og_sin ota_crc16 ota_erase ota_fread ota_jl_enc ota_memeq ota_prog ota_rd16 ota_rd32 ota_read ota_reply_identity ota_show ota_take ota_unstage ota_wr16 ota_wr32 ott_defaults palette_to_stored panel_init panel_setup param_format power_sound_of proj_bound proj_fetch proj_import project_restore_runtime scr_fill scr_get scr_holes scr_wake scr_wake_now seg_missing seq_counting settings_import settings_init settings_poll settings_save song_index_load song_mode_restore song_poll splash_at split_cut split_track st_load steps_sig str_cpy str_len str_nth sy_entry track_defaults track_defaults_steps uh_task ui_draw_body ui_input ui_leds ui_message up_bank_check up_used upf_empty upf_valid usb_detach usb_serial_apply usb_start vc_io vis_new vis_pick vr vx_animal vx_draw wt_boot
+fm1_main 9920 text ! autosave_poll autosave_sig bg_energy boot_splash bt_get bt_hw_cstate bt_hw_enable bt_hw_seg bt_seg_host_cancel bt_seg_host_go bt_seg_host_poll bt_set bt_start chain_defaults chain_valid chord_say cpu_clock cpu_lost cur_page cv_begin cv_blit cv_text dbg_boot dlg_on draw_confirm draw_text_box ed_service fav_rows_new favorite_set fl_far fm1__sr_bits fm1_adc_read fm1_audio_stop fm1_delay_ms fm1_enter_uboot fm1_guard_enable fm1_guard_lock_top fm1_led_dim_level fm1_mc_hold fm1_wdt_feed fm6_init fvb_boot fxg_chorus fxg_delay fxg_dist fxg_master fxg_reverb graph_adsr graph_eco graph_lfo home_param home_vis irq_save jam_load large_kind lcd_init lcd_panel_apply lcd_panel_is_b lcd_power lcd_sync ly_word macro_dice master_lvl master_poll memcpy memset mx_defaults name_on og_cos og_sin ota_crc16 ota_erase ota_fread ota_jl_enc ota_memeq ota_prog ota_rd16 ota_rd32 ota_read ota_reply_identity ota_show ota_take ota_unstage ota_wr16 ota_wr32 ott_defaults palette_to_stored panel_init panel_setup param_format power_sound_of proj_bound proj_fetch proj_import project_restore_runtime scr_fill scr_get scr_holes scr_wake scr_wake_now seg_missing seq_counting settings_import settings_init settings_poll settings_save song_index_load song_mode_restore song_poll splash_at split_cut split_track st_load steps_sig str_cpy str_len str_nth sy_entry track_defaults track_defaults_steps uh_task ui_draw_body ui_input ui_leds ui_message up_bank_check up_used upf_empty upf_valid usb_detach usb_serial_apply usb_start vc_io vis_new vis_pick vr vx_animal vx_draw wt_boot
 fm1_mc_hold 120 text
 fm1_mc_park 96 text fm1_mc_hold
 fm1_p33_read 68 text fm1__p33_xfer
@@ -1094,7 +1094,7 @@ menu_step 90 text menu_flag menu_get menu_n str_eq
 menu_tab 34 text
 menu_text 202 text cv_text font_advance glyph kern
 menu_val 70 text menu_get menu_vname
-menu_vname 652 text bt_hw_cstate bt_hw_status bt_seg_host_n fmt_cat menu_flag str_cat str_cpy str_nth vel_row
+menu_vname 680 text bt_hw_cstate bt_hw_status bt_seg_host_n fmt_cat menu_flag str_cat str_cpy str_nth vel_row
 midi_cc_map 118 text midi_cc_set
 midi_cc_set 42 text midi_val_set param_desc_of
 midi_channel 36 text

@@ -144,9 +144,21 @@ static const char *bt_vname(uint32_t v)
                                                          * is wider than a card's value, 54 px of 49) */
     if (v == 2u) {                                        /* (bt-host) the menu's value 2 is HOST: SCAN, a link coming
                                                          * up, CONN, or the last failure: E + the fail nibble */
-        uint32_t c = bt_hw_cstate(), s = c & 3u, f = c >> 4 & 15u;
-        str_cpy(bt_val, s == 3u ? "CONN" : s ? "LINK" : f ? "SCAN!" : "SCAN", sizeof bt_val);
-        if (!s) fmt_cat(bt_val, (int32_t)bt_hw_host_n());   /* (debug) the listed BLE-MIDI devices */
+        uint32_t c = bt_hw_cstate(), s = c & 3u, f = c >> 4 & 15u, a = c >> 24 & 255u;
+        str_cpy(bt_val, s == 3u ? "CONN" : s ? "LINK" : "SCAN", sizeof bt_val);
+        if (!s) {                                          /* (debug 2026-12-19) SCAN1a3: 1 BLE-MIDI device listed,
+                                                         * 3 connects started, none failed. !X the last failure: 1 LOST,
+                                                         * 2 NO_MIDI, 3 PAIRING, 4 AUTH, 5 GATT, 6 NEED_MITM, 7 KEY,
+                                                         * 8 NEED_PAIR (ble.h BLE_CF_*) */
+            fmt_cat(bt_val, (int32_t)bt_hw_host_n());
+            if (f) {
+                str_cat(bt_val, "!", 2);
+                fmt_cat(bt_val, (int32_t)f);
+            } else {
+                str_cat(bt_val, "a", 2);
+                fmt_cat(bt_val, (int32_t)a);
+            }
+        }
         return bt_val;
     }
     str_cpy(bt_val, st & 1u ? "CONN" : "ADV", sizeof bt_val);
@@ -198,7 +210,12 @@ static void bt_host_tick(void)
                                                          * the next one of the list */
         bh.pick = (uint8_t)(bh.pick + 1u);
     if (!bt_hw_go(bh.pick))
+    {
+        bh.pick = 0;                                    /* (fix 2026-12-19) pick ran past the list's end and never
+                                                         * came back: one failure bricked HOST's connects forever —
+                                                         * back to the top, the scan again */
         bt_hw_enable(3);                                /* nothing listed / not now: the scan again, from the top */
+    }
 }
 static void bt_tick(void)                               /* main loop: the saved ON, once the music is stopped */
 {
