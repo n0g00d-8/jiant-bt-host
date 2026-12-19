@@ -221,7 +221,7 @@ static uint32_t menu_get(uint32_t row)
     case MI_LEARN: return ml.on & 3u;
     case MI_CPU: return cpu_get(0);
     case MI_CLOCK: return cpu_get(1);
-    case MI_BT: return bt_get();
+    case MI_BT: return bt_get() == 3u ? 2u : bt_get();   /* (bt-host) stored HOST (bit2) is the menu's value 2 */
     case MI_LEDS:
         while (i + 1u < LEDS_COUNT && LEDS_MENU[i] != settings_leds)
             i++;

@@ -120,7 +120,7 @@ ble_ll_scan_take 64 bt
 ble_ll_send 184 bt
 ble_ll_set_adv_data 56 bt ll_adv_pdu ll_adv_start
 ble_midi_ready 70 bt
-ble_scan_add 742 bt
+ble_scan_add 1012 bt
 ble_scan_age 76 bt
 ble_scan_list 90 bt
 ble_wl82_event_irq 1512 bt ble_host_connected ble_ll_hw_event_end cb_channels fm1_ble_event_tail hw_rx_adv_late hw_rx_init hw_rx_scan hw_rx_service ll_conn_begin
@@ -1009,7 +1009,7 @@ ll_idle 30 bt ll_adv_start
 ll_lengths 154 bt
 ll_params_ok 48 bt
 ll_reject 56 bt ll_ctrl
-ll_scan_start 464 bt hw_link_open
+ll_scan_start 462 bt hw_link_open
 ll_version_send 66 bt ll_ctrl
 llc_rand32 44 bt ble_hw_rand
 llc_update 244 bt ll_ctrl llc_rand32 memcpy
@@ -1080,7 +1080,7 @@ memset 12 text
 menu_close 140 text ml_put ml_used settings_save ui_message ui_say
 menu_document 518 text cv_rect cv_text cv_text_r memcpy menu_lines menu_text
 menu_flag 28 text
-menu_get 438 text menu_flag vel_row
+menu_get 448 text bt_get menu_flag vel_row
 menu_large 20 text
 menu_lines 148 text about_byte bt_hw_seg menu_text str_len
 menu_n 100 text vel_row
@@ -1878,7 +1878,7 @@ up_name 52 text up_rec
 up_name_ok 38 text
 up_parse 392 c2 memcpy memset up_migrate up_name_ok up_pat_norm up_set_value
 up_pat_norm 32 text
-up_pat_rank 36 text up_has_pat
+up_pat_rank 36 text * up_has_pat
 up_put 248 text favorite_set memcpy memset settings_save st_save transport_busy ui_message up_migrate up_rec
 up_rec 30 text
 up_set_name 60 text memset up_auto_name

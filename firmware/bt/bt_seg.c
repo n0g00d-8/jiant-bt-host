@@ -50,8 +50,9 @@
                                                 * and the byte comes straight out of the pool's headroom the HOST's
                                                 * code needed */
 #define BLE_LL_CTRL_Q 4u                       /* (as stock) */
-#define BLE_SCAN_ACTIVE 0                      /* (bt-host) listens only: the BLE-MIDI UUID sits in the advertisement,
-                                                * names (scan response) cost segment bytes this build has none of */
+#define BLE_SCAN_ACTIVE 1                      /* (bt-host) active: the passive path was never run by JIANT or
+                                                * fm1-base (both scan with SCAN_REQ), and the SMK25V2's name sits only
+                                                * in the scan response. 2026-12-19: found nothing while passive */
                                                /* (bt-host) BLE_LTK_DERIVE (V10.32) off: its ~400 B buy the HOST code
                                                 * instead. ADV mode still pairs (Just Works, BLE_SMP_LEGACY), only the
                                                 * bond is no longer made again after a power-off: a computer pairs again */
