@@ -37,12 +37,14 @@
 #define BLE_NAME_HEX 0                         /* the name as it is (no " XXXX") */
 #define BLE_LL_MAX_OCTETS 27u                  /* stock's PDU size, as Melodee (radio-tested) */
 #define BLE_DIAG 0                             /* (no counters, no console: as Melodee) */
-#define FELUCCA_BLE_BOND 1                     /* (V10.32) Just Works pairing with bonding, LL encryption: a central that asks
+#define FELUCCA_BLE_BOND 0                     /* (bt-host 2026-12-19) ADV-mode responder bonding OUT: no SMP responder, no bond store — the HOST pairing needs the room */
+                                           /* (V10.32) Just Works pairing with bonding, LL encryption: a central that asks
                                                 * to pair (Windows, some Macs and Androids) pairs, no PIN */
 #define FELUCCA_BLE_CENTRAL 3                  /* (bt-host) the central role WITHOUT pairing: the whole of ble_central.c,
                                                 * ble_gattc.c and the scanner is linked (level 3 = no SMP initiator);
                                                 * MENU > SYSTEM > BLUETOOTH's HOST connects to a BLE-MIDI device as the
                                                 * central. A peripheral that asks for security: BLE_CF_NEED_PAIR */
+#define BLE_CEN_PAIR 1
 #define BLE_SCAN_RING 1u                       /* (bt-host) the scan reports' ring (the main loop drains it each
                                                 * pass: one is enough, RAM is as tight as the segment) */
 #define BLE_LL_TX_RING 512u                    /* (bt-host) queued L2CAP frames, stock 1024: 512 B is ~6 s of MIDI at
@@ -201,6 +203,13 @@ uint32_t bt_seg_host_state(void)
 {
     return (uint32_t)ble_central_state() | (uint32_t)ble_central_fail() << 4 |
            (uint32_t)ble_central_code() << 8 | (uint32_t)bs_try << 24;
+}
+
+/* (bt-host 2026-12-19) the SMP initiator's keys (ble_smp_init.c): the keyboard's bond is NOT kept — like fm1-base's
+ * no-peers build, a HOST link pairs Just Works again every time (a few hundred ms, and no store entry to grow stale) */
+BLE_API void ble_app_central_keys(const struct ble_keys *k)
+{
+    (void)k;
 }
 uint32_t bt_seg_host_n(void)                    /* (debug 2026-12-19) the scan table's BLE-MIDI entry count */
 {
