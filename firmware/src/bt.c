@@ -73,16 +73,14 @@ BTAPP_FN void bt_midi_rx(uint32_t pkt)
         fm1_irq_on();
 }
 #endif
-/* (bt-host) 0 OFF, 1 ON, 3 HOST: [25] bit 0 the radio on, bit 2 HOST (the FM-1 as the central: it scans for
- * BLE-MIDI devices and connects to one, its MIDI in / out as ADV's does; one link: while connected, no computer
- * can connect here). (V10.35) 2 AIR is gone: its PROX left the segment, the room pays for HOST */
+/* (bt-host 2026-12-20) 0 OFF, 3 HOST: [25] bit 2 HOST (the FM-1 as the central: it scans for BLE-MIDI devices and
+ * connects to one). ADV mode (bit 0, the old ON) is gone with the device's peripheral role (FELUCCA_BLE_PERIPH 0):
+ * an old saved ON reads as OFF. (V10.35) 2 AIR is gone: its PROX left the segment, the room pays for HOST */
 static __attribute__((noinline)) uint32_t bt_get(void)
 {
     if (BT_ROW[0] != BT_MARK)
         return 0;
-    if (!(BT_ROW[1] & 1u))
-        return BT_ROW[1] & 4u ? 3u : 0u;
-    return 1u;
+    return BT_ROW[1] & 4u ? 3u : 0u;
 }
 static void bt_set(uint32_t on)
 {
@@ -123,7 +121,7 @@ static void bt_put(uint32_t v)
         ui_message("STOP FIRST");
         return;
     }
-    bt_set(v);
+    bt_set(v ? 3u : 0u);                              /* menu step (0 OFF, 1 HOST) to the row value */
     if (v && bt_up == BT_NOSEG)
         seg_missing();                                  /* (V10.7.10: turned on again, the segment still missing) */
     if (v)
@@ -142,7 +140,7 @@ static const char *bt_vname(uint32_t v)
     if (bt_up != BT_RUN)
         return bt_up == BT_NOSEG ? "MISSING" : bt_up == BT_FAIL ? "FAILED" : "ON";   /* (V10.7.10: was NO SEG; REINSTALL
                                                          * is wider than a card's value, 54 px of 49) */
-    if (v == 2u) {                                        /* (bt-host) the menu's value 2 is HOST: SCAN, a link coming
+    if (v) {                                              /* (bt-host) the menu's step 1 is HOST: SCAN, a link coming
                                                          * up, CONN, or the last failure: E + the fail nibble */
         uint32_t c = bt_hw_cstate(), s = c & 3u, f = c >> 4 & 15u, a = c >> 24 & 255u;
         str_cpy(bt_val, s == 3u ? "CONN" : s ? "LINK" : "SCAN", sizeof bt_val);
@@ -161,12 +159,9 @@ static const char *bt_vname(uint32_t v)
         }
         return bt_val;
     }
-    str_cpy(bt_val, st & 1u ? "CONN" : "ADV", sizeof bt_val);
-    if (n) {
-        str_cat(bt_val, " ", 2);
-        fmt_cat(bt_val, (int32_t)n);
-    }
-    return bt_val;
+    (void)st;
+    (void)n;
+    return "OFF";                                        /* (BLE_PERIPH off: the ADV / CONN-as-slave names are gone) */
 }
 /* power-on (fm1_main, after the splash: the last run's crash or hang known, boot_clean): the guard, then the saved ON
  * starts from bt_tick */

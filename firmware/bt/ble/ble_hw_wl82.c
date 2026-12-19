@@ -408,6 +408,8 @@ static void hw_rx_wipe(uint32_t b)
 }
 
 
+#if BLE_PERIPH                                       /* (BLE_PERIPH off: the ADV column setup, its TX buffers and
+                                                      * the whole ADV-state RX machine of this driver go out) */
 static void hw_adv_buffer(uint32_t b, const uint8_t *pdu, uint8_t len)   /* HW §6 step 8 */
 {
     uint8_t n = (uint8_t)(len - 2u);
@@ -475,6 +477,7 @@ BLE_API void ble_hw_adv_start(const struct ble_hw_adv *a)
     drv.adv = *a;
     hw_adv_program();
 }
+#endif
 
 BLE_API void ble_hw_adv_stop(void)
 {
@@ -716,6 +719,7 @@ static void hw_tx_service(void)
  * AdvA there (payload at RXPTR, the sheet's layout) or at offset 8 (the 2 header bytes at RXPTR) holds a packet to us.
  * To tell a new packet from an old one without CNTL, every RX buffer's first 40 bytes and its RXAHDR / RXDHDR /
  * RXSTAT are zeroed when armed. RAM only: no column read (op 2) on this path (see hw_adv_program's note). */
+#if BLE_PERIPH
 #define HW_RX_POLL_US 600u              /* RX ISR poll for a late fill: a CONNECT_IND is 352 us on air at 1M */
 #define HW_RX_SETTLE_US 400u            /* a content-only find this soon after the IRQ waits for the packet's end */
 
@@ -791,12 +795,14 @@ static void hw_rx_snap(uint8_t where, uint8_t found, uint8_t layout, uint32_t wa
 #else
 #define hw_rx_snap(where, found, layout, wait_us) ((void)(layout))   /* (layout: hw_adv_parse runs as before) */
 #endif
+#endif
 
 /* the buffer holding a new advertising-channel PDU, by the rules in this order (*found: BDF_*), else -1. Measured on
  * the FM-1 (blell3, 9a90c7d: 54 of 54 finds, rxf_tog_prev 50 + rxf_late 5 by the event ISR's look, cntl 0, layout 0 =
  * payload at RXPTR, header in RXAHDR / RXDHDR): the packet is in the buffer RXTOG has moved PAST, and RXBUFnCNTL stays
  * 00 while advertising. So that rule goes first; CNTL on rx_next, CNTL on the other buffer and the content of RXTOG's
  * own buffer stay as fallbacks, each counted (the emulator's model sets CNTL and also moves RXTOG past the buffer) */
+#if BLE_PERIPH
 static int hw_adv_find(uint8_t *found)
 {
     struct hw_adv_pdu o;
@@ -920,16 +926,19 @@ static void hw_rx_adv_late(void)
         b = hw_adv_find(&f);
     }
 }
+#endif
 
 /* new packets in the RX buffers, in the engine's order (HW §8 IRQ 29 steps 2-4) */
 static void hw_rx_service(void)
 {
     uint8_t g = drv.gen;
+#if BLE_PERIPH
     if (drv.state == HW_ADV) {
         RING_PUBLISH();
         hw_rx_adv_late();                                  /* (from the event ISR: the RX ISR takes its own) */
         return;
     }
+#endif
     while (drv.state == HW_CONN && (CB->rxbufcntl[drv.rx_next] & 1u)) {
         uint32_t b = drv.rx_next;
         uint16_t dh, st;
@@ -1126,12 +1135,14 @@ void ble_wl82_rx_irq(void)              /* IRQ 29, via isr_ble_rx (hal/fm1_ble.h
         return;
     }
 #endif
+#if BLE_PERIPH
     if (drv.state == HW_ADV) {
         RING_PUBLISH();
         hw_rx_adv_isr(t0);
         hw_isr_end(t0);
         return;
     }
+#endif
     if (drv.state != HW_OFF && !(CB->rxbufcntl[drv.rx_next] & 1u)) {
         if (CB->rxbufcntl[drv.rx_next ^ 1u] & 1u) {        /* the engine filled the other buffer: we wait on this one */
             BLE_DG(ble_dg.rx_desync++);
@@ -1152,8 +1163,10 @@ void ble_wl82_event_irq(void)           /* IRQ 45, via isr_ble_event */
     fm1_ble_crumb_irqs++;
     fm1_ble_event_ack(HW_LINK);
     BLE_DG(ble_dg.evt_irqs++);
+#if BLE_PERIPH
     if (drv.state == HW_ADV)
         BLE_DG(ble_dg.adv_events++);
+#endif
 #if BLE_CENTRAL
     if (drv.state == HW_SCAN) {
         if (fm1_ble_rx_pending(HW_LINK)) {                 /* this window's last report first */
@@ -1181,8 +1194,11 @@ void ble_wl82_event_irq(void)           /* IRQ 45, via isr_ble_event */
     if (fm1_ble_rx_pending(HW_LINK)) {                     /* this event's packet first: it counts for rx_ok */
         fm1_ble_rx_ack(HW_LINK);
         hw_rx_service();
-    } else if (drv.state == HW_ADV)
+    }
+#if BLE_PERIPH
+    else if (drv.state == HW_ADV)
         hw_rx_adv_late();                                  /* RAM only: CNTL, then the content (hw_adv_find) */
+#endif
     else if (drv.state != HW_OFF && (CB->rxbufcntl[drv.rx_next] & 1u))
         hw_rx_service();
     hw_event_service();

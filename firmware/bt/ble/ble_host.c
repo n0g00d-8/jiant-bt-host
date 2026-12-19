@@ -28,6 +28,7 @@ static struct {
 /* the advertised name and the GAP Device Name: BLE_DEVICE_NAME, then " XXXX" = the last four hex digits of the device
  * address (its two least significant octets, as an address is written: "Optimist A1B2" for ..:A1:B2; docs/
  * BLE-DEVICES-DESIGN.md §1) */
+#if BLE_PERIPH
 #define BLE_GAP_NAME_MAX 29u
 static struct {
     char s[BLE_GAP_NAME_MAX];
@@ -77,6 +78,15 @@ BLE_API void ble_init(const uint8_t addr[6], uint8_t addr_random)
     ble_ll_set_adv_data(ad, sizeof ad, sr, (uint8_t)(n + 2u));
     ble_att_reset();
 }
+#endif
+
+#if !BLE_PERIPH
+BLE_API void ble_init(const uint8_t addr[6], uint8_t addr_random)
+{
+    ble_ll_init(addr, addr_random);                  /* (BLE_PERIPH off: no GAP name, no ADV PDU to set) */
+    ble_att_reset();
+}
+#endif
 
 BLE_API void ble_enable(int on) { ble_ll_enable(on); }
 BLE_API int ble_connected(void) { return ble_ll_connected(); }
@@ -119,6 +129,8 @@ static int sig_send(uint8_t code, uint8_t id, const uint8_t *d, uint16_t n)   /*
     return ble_ll_send(L2CAP_CID_SIG, p, (uint16_t)(4u + n));
 }
 
+#if BLE_PERIPH                                       /* (BLE_PERIPH off: no params requests of our own; sig_send stays
+                                                      * for the master's answer to a central's 0x12, sig_rx case) */
 static int sig_conn_params(uint16_t lo, uint16_t hi, uint16_t timeout)   /* -> 0: not sent (asked again later) */
 {
     uint8_t d[8];
@@ -196,6 +208,7 @@ BLE_API void ble_sig_audio(int on)
     if (sent)
         bhs.slow = 0;
 }
+#endif
 
 static void sig_rx(const uint8_t *p, uint16_t n)
 {
@@ -205,6 +218,7 @@ static void sig_rx(const uint8_t *p, uint16_t n)
     code = p[0];
     id = p[1];
     switch (code) {
+#if BLE_PERIPH
     case 0x13:                                 /* Connection Parameter Update Response */
         if (id != bhs.sig_id || n < 6u)
             return;
@@ -218,6 +232,7 @@ static void sig_rx(const uint8_t *p, uint16_t n)
         if (id == bhs.sig_id)
             bhs.fast = 3;
         return;
+#endif
     case 0x07: case 0x15: case 0x16: case 0x18: case 0x1A:   /* responses and indications: nothing to do */
         return;
 #if BLE_CENTRAL
@@ -230,7 +245,9 @@ static void sig_rx(const uint8_t *p, uint16_t n)
         return;
 #endif
     default:                                   /* anything else: Command Reject, "command not understood" */
+#if BLE_PERIPH
         sig_send(0x01, id, d, 2);
+#endif
         return;
     }
 }
@@ -286,9 +303,9 @@ BLE_API void ble_host_event(void)
     ble_att_event();
 }
 
-#if BLE_LL_ENC
+#if BLE_LL_ENC && BLE_PERIPH
 /* one key slot: the bond SMP made (ble_smp.c), or the one the firmware kept across a power-off (ble_host_set_key at
- * start-up); in RAM here */
+ * start-up); in RAM here. (BLE_PERIPH off: no peripheral link: the master starts encryption itself) */
 static struct {
     uint8_t valid, rand[8], ltk[16];
     uint16_t ediv;

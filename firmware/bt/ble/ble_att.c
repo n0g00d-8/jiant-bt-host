@@ -19,6 +19,8 @@
 #include "ble_util.h"
 #include "ble_diag.h"
 
+#if BLE_PERIPH                                       /* (BLE_PERIPH off) the GATT database and its server handlers:
+                                                       * nobody connects to us, so no attribute is ever read */
 /* the MIDI I/O characteristic 7772E5DB-3868-4112-A1A9-F2669D106BF3, least significant octet first */
 static const uint8_t ATT_UUID_MIDI_IO[16] = {0xF3, 0x6B, 0x10, 0x9D, 0x66, 0xF2, 0xA9, 0xA1,
                                              0x12, 0x41, 0x68, 0x38, 0xDB, 0xE5, 0x72, 0x77};
@@ -66,21 +68,28 @@ static const struct {
     {0, A_R | A_W | A_128, 0, 0},
     {0x2902, A_R | A_W, 2, 0},
 };
+#endif
 
 static struct {
     uint16_t mtu;
+#if BLE_PERIPH
     uint8_t ccc_sc, ccc_midi;            /* the client's CCCD values (bit 0 notify, bit 1 indicate) */
     uint8_t sc_due, ind_wait;            /* a Service Changed indication to send / waiting for its confirmation */
+#endif
     struct ble_midi_enc enc;
     struct ble_midi_dec dec;
     uint8_t buf[BLE_ATT_MTU_MAX];        /* responses and notifications */
+#if BLE_PERIPH
     uint8_t dyn[2];                      /* a RAM value read out */
+#endif
 } batt;
 
 BLE_API void ble_att_reset(void)
 {
     batt.mtu = 23;
+#if BLE_PERIPH
     batt.ccc_sc = batt.ccc_midi = batt.sc_due = batt.ind_wait = 0;
+#endif
     ble_midi_enc_reset(&batt.enc);
     ble_midi_dec_reset(&batt.dec);
 }
@@ -91,7 +100,11 @@ BLE_API int ble_midi_ready(void)
     if (ble_ll_central())
         return ble_gattc_midi() != 0;           /* as central: the peripheral's notifications are on */
 #endif
+#if BLE_PERIPH
     return ble_ll_connected() && (batt.ccc_midi & 1u);
+#else
+    return 0;                                        /* (BLE_PERIPH off: every link is our central's: taken above) */
+#endif
 }
 
 BLE_API void ble_att_set_mtu(uint16_t client_mtu)
@@ -103,6 +116,7 @@ BLE_API uint16_t ble_att_mtu(void) { return batt.mtu; }
 
 static void att_send(uint16_t n) { ble_ll_send(L2CAP_CID_ATT, batt.buf, n); }
 
+#if BLE_PERIPH
 /* BLE_MIDI_NEED_ENC: the MIDI I/O value and its CCCD only over an encrypted link */
 static int att_need_enc(uint16_t h)
 {
@@ -297,6 +311,7 @@ static void att_read(const uint8_t *p, uint16_t n)
         ble_cpy(batt.buf + 1, v + off, vl);
     att_send((uint16_t)(1u + vl));
 }
+#endif
 
 static void att_midi_in(void *ctx, uint32_t pkt, uint16_t ts)
 {
@@ -322,6 +337,7 @@ BLE_API void ble_att_midi_packet(const uint8_t *v, uint16_t n)
 #endif
 }
 
+#if BLE_PERIPH
 /* returns an ATT error code, 0 when written */
 static uint8_t att_write(uint16_t h, const uint8_t *v, uint16_t n)
 {
@@ -353,10 +369,14 @@ static uint8_t att_write(uint16_t h, const uint8_t *v, uint16_t n)
     }
     return 0;
 }
+#endif
 
 BLE_API void ble_att_rx(const uint8_t *p, uint16_t n)
 {
-    uint8_t op, err;
+    uint8_t op;
+#if BLE_PERIPH
+    uint8_t err;
+#endif
     if (!n)
         return;
     op = p[0];
@@ -365,6 +385,9 @@ BLE_API void ble_att_rx(const uint8_t *p, uint16_t n)
     if (ble_ll_central() && ble_gattc_rx(p, n))
         return;                                /* (a response to our client, a notification: ble_gattc.c) */
 #endif
+#if !BLE_PERIPH
+    (void)op;                                  /* (BLE_PERIPH off: no server: anything our client did not take goes) */
+#else
     switch (op) {
     case 0x02:                                 /* Exchange MTU */
         if (n != 3u)
@@ -424,14 +447,20 @@ BLE_API void ble_att_rx(const uint8_t *p, uint16_t n)
         return;
     }
     att_error(op, 0, ATT_ERR_PDU);
+#endif
 }
 
 /* the queued MIDI events as notifications, at most BLE_MIDI_PER_EVENT a connection event */
 static void att_midi_out(void)
 {
     uint32_t pkt, t, k;
+#if BLE_PERIPH
     uint16_t h = H_MIDI_IO;
     uint8_t op = 0x1B, on = batt.ccc_midi & 1u;   /* Handle Value Notification to the central that listens */
+#else
+    uint16_t h = 0;
+    uint8_t op = 0x52, on = 0;                    /* (BLE_PERIPH off: only the central's way below) */
+#endif
 #if BLE_CENTRAL
     if (ble_ll_central()) {                    /* as central: Write Without Response to the peripheral's MIDI I/O */
         h = ble_gattc_midi();
@@ -469,6 +498,7 @@ static void att_midi_out(void)
 
 BLE_API void ble_att_event(void)
 {
+#if BLE_PERIPH
     if (batt.sc_due && !batt.ind_wait && ble_ll_tx_room() >= 7u + BLE_ATT_RESERVE) {
         batt.buf[0] = 0x1D;                     /* Handle Value Indication: Service Changed, 0x0001..0xFFFF */
         ble_wr16(batt.buf + 1, H_SC);
@@ -477,5 +507,6 @@ BLE_API void ble_att_event(void)
         batt.sc_due = 0;
         batt.ind_wait = 1;
     }
+#endif
     att_midi_out();
 }

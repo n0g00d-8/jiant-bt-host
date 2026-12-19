@@ -116,6 +116,16 @@
 #ifndef BLE_CEN_PAIR
 #define BLE_CEN_PAIR (BLE_CENTRAL == 1)  /* the central pairs (SMP initiator, LL encryption as master, passkey, RPA search) */
 #endif
+#ifndef FELUCCA_BLE_PERIPH
+#define FELUCCA_BLE_PERIPH 1
+#endif
+#define BLE_PERIPH FELUCCA_BLE_PERIPH    /* (bt-host 2026-12-20) the peripheral role as builder item: advertising
+                                          * (ADV_IND/SCAN_RSP, the CONNECT_IND accept, the engine's ADV state RX), the
+                                          * ATT server (the GATT db, notifications as Handle Value), the SMP responder
+                                          * (pairing/bonding as slave) and the host's one key slot. 0: the device is
+                                          * central-only (the HOST menu mode pays for the pair initiator with this
+                                          * donor, Viktor approved removing ADV mode entirely); a link then only ever
+                                          * exists as our own master link. 1: as it was (stock JIANT, fm1-base). */
 #if (defined(FELUCCA_BLE_BOND) && FELUCCA_BLE_BOND) || BLE_CEN_PAIR
 /* builder item BLE_BOND: bonding (SMP Just Works + LL encryption); BLE_CENTRAL level 1 needs it too: Apple's
  * BLE-MIDI peripherals (QA1831) and many controllers ask the central to pair, so connecting out pairs as initiator */

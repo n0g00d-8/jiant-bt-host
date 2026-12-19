@@ -31,7 +31,9 @@ static struct {
     uint8_t state, enabled, addr_rand;
     uint8_t scan_want;                             /* BLE_CENTRAL: scan instead of advertising (ble_ll_scan) */
     uint8_t addr[6];
-    uint8_t adv[2 + 37], adv_len, sr[2 + 37], sr_len;
+#if BLE_PERIPH
+    uint8_t adv[2 + 37], adv_len, sr[2 + 37], sr_len;   /* (BLE_PERIPH) the ADV_IND and SCAN_RSP PDUs */
+#endif
     /* the connection */
     uint16_t interval, timeout, last_evt;
     uint8_t win_size, established, chm[5];
@@ -70,9 +72,12 @@ BLE_API void ble_ll_init(const uint8_t addr[6], uint8_t addr_random)
     ble_zero((uint8_t *)&bll, sizeof bll);
     ble_cpy(bll.addr, addr, 6);
     bll.addr_rand = addr_random ? 1u : 0u;
+#if BLE_PERIPH
     ble_ll_set_adv_data(0, 0, 0, 0);
+#endif
 }
 
+#if BLE_PERIPH
 static uint8_t ll_adv_pdu(uint8_t *pdu, uint8_t type, const uint8_t *d, uint8_t n)
 {
     if (n > 31u)
@@ -104,6 +109,7 @@ BLE_API void ble_ll_set_adv_data(const uint8_t *ad, uint8_t ad_len, const uint8_
     if (bll.state == LL_ADV)
         ll_adv_start();
 }
+#endif
 
 BLE_API int ble_ll_connected(void) { return bll.state == LL_CONN; }
 BLE_API uint16_t ble_ll_interval(void) { return bll.state == LL_CONN ? bll.interval : 0; }
@@ -200,8 +206,10 @@ static void ll_idle(void)
         return;
     }
 #endif
+#if BLE_PERIPH
     if (bll.enabled)
         ll_adv_start();
+#endif
 }
 
 BLE_API void ble_ll_enable(int on)
@@ -210,18 +218,22 @@ BLE_API void ble_ll_enable(int on)
     ble_diag_ev(BDE_ENABLE, (uint32_t)bll.enabled | (uint32_t)bll.state << 8);
     if (on && bll.state == LL_OFF)
         ll_idle();
+#if BLE_PERIPH
     else if (!on && bll.state == LL_ADV) {
         ble_hw_adv_stop();
         bll.state = LL_OFF;
+    }
+#endif
 #if BLE_CENTRAL
-    } else if (!on && bll.state == LL_SCAN) {
+    else if (!on && bll.state == LL_SCAN) {
         ble_hw_scan_stop();
         bll.state = LL_OFF;
     } else if (!on && bll.state == LL_INIT) {
         ble_hw_init_stop();
         bll.state = LL_OFF;
+    }
 #endif
-    } else if (!on && bll.state == LL_CONN)
+    else if (!on && bll.state == LL_CONN)
         ble_ll_disconnect(BLE_ERR_REMOTE_USER);
 }
 
@@ -232,6 +244,7 @@ static int ll_params_ok(uint32_t interval, uint32_t latency, uint32_t timeout)
            timeout * 4u > (1u + latency) * interval;
 }
 
+#if BLE_PERIPH
 /* why a CONNECT_IND is refused (BDR_*, 0: taken): the same tests ble_ll_hw_connect_ind always made, named for blell */
 static uint8_t ll_cind_check(const uint8_t *pdu, uint8_t len, const struct ble_hw_conn *c, struct ble_chmap *m)
 {
@@ -277,6 +290,7 @@ static void ll_cind_seen(uint8_t hdr, const struct ble_hw_conn *c)
 #else
 #define ll_cind_seen(hdr, c) ((void)0)
 #endif
+#endif
 
 /* a new connection (central: we are its master): everything after the advertising state starts at zero */
 static void ll_conn_begin(const struct ble_hw_conn *c, const uint8_t peer[6], uint8_t peer_rand, uint8_t central)
@@ -301,7 +315,8 @@ static void ll_conn_begin(const struct ble_hw_conn *c, const uint8_t peer[6], ui
     bll.t_start = bll.t_rx = ble_hw_time_us();
 }
 
-BLE_API int ble_ll_hw_connect_ind(const uint8_t *pdu, uint8_t len)
+#if BLE_PERIPH
+BLE_API int ble_ll_hw_connect_ind(const uint8_t *pdu, uint8_t len)   /* (BLE_PERIPH) the central's CONNECT_IND */
 {
     const uint8_t *p = pdu + 2;
     struct ble_hw_conn c;
@@ -343,6 +358,7 @@ BLE_API int ble_ll_hw_connect_ind(const uint8_t *pdu, uint8_t len)
     ble_host_connected();
     return 1;
 }
+#endif
 
 /* ------------------------------------------------------------------------------------------- TX queues --- */
 
@@ -561,6 +577,7 @@ static void ll_rx_ctrl(const uint8_t *p, uint8_t n)
         return;
 #endif
     switch (op) {
+#if BLE_PERIPH
     case LL_CONNECTION_UPDATE_IND: {
         uint16_t instant = ble_rd16(p + 10);
         if (!ll_instant_ok(instant)) {
@@ -601,13 +618,16 @@ static void ll_rx_ctrl(const uint8_t *p, uint8_t n)
         ble_hw_chmap_update(bll.new_chm, instant);
         return;
     }
+#endif
     case LL_TERMINATE_IND:
         bll.term_rx = 1;                            /* closed after this event: the engine acknowledges it */
         bll.term_reason = p[1];
         return;
+#if BLE_PERIPH
     case LL_FEATURE_REQ:
         ll_features(LL_FEATURE_RSP, p[1]);
         return;
+#endif
     case LL_FEATURE_RSP:
         ll_features(0, p[1]);
         if (bll.lproc == P_FEAT)
@@ -621,16 +641,19 @@ static void ll_rx_ctrl(const uint8_t *p, uint8_t n)
     case LL_PING_REQ:
         ll_ctrl(LL_PING_RSP, d, 0);
         return;
+#if BLE_PERIPH
     case LL_LENGTH_REQ:
         ll_lengths(p + 1);
         ll_our_lengths(d);
         ll_ctrl(LL_LENGTH_RSP, d, 8);
         return;
+#endif
     case LL_LENGTH_RSP:
         ll_lengths(p + 1);
         if (bll.lproc == P_LEN)
             bll.lproc = P_NONE;
         return;
+#if BLE_PERIPH
     case LL_PHY_REQ:
         d[0] = 1u;                                 /* LE 1M only, both ways */
         d[1] = 1u;
@@ -644,6 +667,8 @@ static void ll_rx_ctrl(const uint8_t *p, uint8_t n)
         if ((p[1] | p[2]) & ~1u)                   /* anything but 1M (0: no change): we cannot follow */
             ll_close(BLE_ERR_UNSUPP_REMOTE);
         return;
+#endif
+#if BLE_PERIPH
     case LL_CONNECTION_PARAM_REQ:
         if (!ll_params_ok(ble_rd16(p + 3), ble_rd16(p + 5), ble_rd16(p + 7)) || ble_rd16(p + 1) > ble_rd16(p + 3) ||
             ble_rd16(p + 1) < 6u) {
@@ -659,6 +684,7 @@ static void ll_rx_ctrl(const uint8_t *p, uint8_t n)
         bll.rproc = P_UPD;
         bll.rproc_t = ble_hw_time_us();
         return;
+#endif
     case LL_UNKNOWN_RSP:
     case LL_REJECT_IND:
     case LL_REJECT_EXT_IND:
@@ -669,6 +695,7 @@ static void ll_rx_ctrl(const uint8_t *p, uint8_t n)
         if (op == LL_UNKNOWN_RSP && p[1] == LL_LENGTH_REQ)
             bll.len_done = 1;
         return;
+#if BLE_PERIPH
 #if BLE_LL_ENC
     case LL_ENC_REQ: {
         uint8_t ltk[16], skd[16], i;
@@ -715,6 +742,7 @@ static void ll_rx_ctrl(const uint8_t *p, uint8_t n)
         ll_reject(op, BLE_ERR_UNSUPP_REMOTE);
         return;
 #endif
+#endif
     default:                                       /* peripheral-to-central PDUs, PAUSE_ENC, ... */
         ll_unknown(op);
         return;
@@ -754,7 +782,6 @@ BLE_API void ble_ll_hw_rx(const uint8_t *pdu, uint8_t len)
 /* our own procedures, one at a time, once the link is up: the feature exchange, then the data length */
 static void ll_start_procs(uint32_t now)
 {
-    uint8_t d[8];
     if (bll.lproc != P_NONE || !bll.established)
         return;
 #if BLE_CENTRAL
@@ -763,6 +790,8 @@ static void ll_start_procs(uint32_t now)
         return;
     }
 #endif
+#if BLE_PERIPH
+    uint8_t d[8];
     if (BLE_LL_MAX_OCTETS > 27u && !bll.len_done && (!bll.feat_known || (bll.peer_feat & BLE_FEAT_DLE)) &&
         (uint16_t)(bll.last_evt + 1u) >= 6u) {
         ll_our_lengths(d);                         /* long packets asked for first, before the feature exchange (the screen
@@ -786,6 +815,7 @@ static void ll_start_procs(uint32_t now)
             bll.lproc_t = now;
         }
     }
+#endif
 }
 
 BLE_API void ble_ll_hw_event_end(uint16_t counter, uint8_t rx_ok)

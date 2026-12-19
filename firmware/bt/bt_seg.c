@@ -45,6 +45,10 @@
                                                 * MENU > SYSTEM > BLUETOOTH's HOST connects to a BLE-MIDI device as the
                                                 * central. A peripheral that asks for security: BLE_CF_NEED_PAIR */
 #define BLE_CEN_PAIR 1
+#define FELUCCA_BLE_PERIPH 0                   /* (bt-host 2026-12-20) the peripheral role OUT (Viktor approved removing
+                                              * ADV mode entirely): no advertising, no CONNECT_IND accept, no ATT server,
+                                              * no SMP responder, no bond store as slave — the donor for the pair
+                                              * initiator's room. The menu row lost its ON step (OFF / HOST). */
 #define BLE_SCAN_RING 1u                       /* (bt-host) the scan reports' ring (the main loop drains it each
                                                 * pass: one is enough, RAM is as tight as the segment) */
 #define BLE_LL_TX_RING 512u                    /* (bt-host) queued L2CAP frames, stock 1024: 512 B is ~6 s of MIDI at

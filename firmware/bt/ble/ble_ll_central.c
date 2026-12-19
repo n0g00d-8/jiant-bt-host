@@ -88,16 +88,25 @@ BLE_API __attribute__((noinline)) uint8_t ble_ll_scan_take(uint8_t *pdu, uint16_
 BLE_API void ble_ll_scan(int on)
 {
     bll.scan_want = on ? 1u : 0u;
+#if BLE_PERIPH
     if (on && bll.enabled && bll.state == LL_ADV) {
         ble_hw_adv_stop();                         /* one link: advertising stops, the scan takes the link */
         ll_scan_start();
-    } else if (on && bll.enabled && bll.state == LL_OFF)
+    } else
+#else
+    if (0)
+        ;                                          /* (BLE_PERIPH off: no ADV state to take over or return to) */
+    else
+#endif
+    if (on && bll.enabled && bll.state == LL_OFF)
         ll_scan_start();
     else if (!on && bll.state == LL_SCAN) {
         ble_hw_scan_stop();
         bll.state = LL_OFF;
+#if BLE_PERIPH
         if (bll.enabled)
             ll_adv_start();
+#endif
     }                                              /* (initiating or connected: only the wish is kept) */
 }
 

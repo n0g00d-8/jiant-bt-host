@@ -191,7 +191,8 @@ static const menu_flag_t *menu_flag(uint32_t row)
 static uint32_t menu_n(uint32_t row)
 {
     const vel_row_t *vr = vel_row(row);
-    return row == MI_COLOR ? NPALETTES : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD || row == MI_BT ? 3u :
+    return row == MI_COLOR ? NPALETTES : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD ? 3u :
+           row == MI_BT ? 2u :                     /* (bt-host) OFF / HOST only: two steps (MI_BT) */
            row == MI_HOLD || row == MI_MIDIOUT || row == MI_LEARN ? 4u : vr ? vr->n : row == MI_OCTBEND ? 8u : row == MI_MIDIMAP ? MLM_N : row == MI_USB ? 6u : row == MI_SERIAL ? 5u + FELUCCA_USB_HOST : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF ? NELEM(SCROFF_N) : 2u;
 }
 static uint32_t menu_get(uint32_t row)
@@ -221,7 +222,7 @@ static uint32_t menu_get(uint32_t row)
     case MI_LEARN: return ml.on & 3u;
     case MI_CPU: return cpu_get(0);
     case MI_CLOCK: return cpu_get(1);
-    case MI_BT: return bt_get() == 3u ? 2u : bt_get();   /* (bt-host) stored HOST (bit2) is the menu's value 2 */
+    case MI_BT: return bt_get() == 3u ? 1u : 0u;   /* (bt-host 2026-12-20) OFF / HOST: the ON step is gone with ADV mode */
     case MI_LEDS:
         while (i + 1u < LEDS_COUNT && LEDS_MENU[i] != settings_leds)
             i++;

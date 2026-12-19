@@ -26,6 +26,9 @@
 #include "ble_hw.h"
 #include "ble_util.h"
 #include "ble_diag.h"
+#if !BLE_PERIPH && !BLE_CENTRAL
+#error "BLE with BLE_PERIPH 0 needs a central role: no link would exist at all"
+#endif
 #if BLE_SMP_LEGACY
 #include "ble_aes.h"
 #endif
@@ -90,8 +93,11 @@ enum { S_IDLE, S_CONFIRM, S_RANDOM, S_ENC, S_KEYS };
 static struct {
     uint8_t st, key_size, bond, ours, theirs;   /* S_*; the key size; bonding; our keys to send / theirs to come */
     uint8_t preq[7], pres[7];                   /* the Pairing Request and Response as sent (c1) */
-    uint8_t mconf[16], srand[16], stk[16];
+    uint8_t mconf[16], stk[16];
+#if BLE_PERIPH
+    uint8_t srand[16];                          /* (responder) our Srand */
     uint8_t irk[16], has_irk;                   /* the central's Identity Information, until its address comes */
+#endif
 #if BLE_CEN_PAIR
     uint8_t init;                               /* we are the initiator (the link's master: ble_smp_init.c) */
     uint8_t mrand[16];                          /* our random; mconf holds the responder's confirm then */
@@ -153,6 +159,7 @@ static void smp_c1(const uint8_t r[16], uint8_t out[16])
  * exists, so it only names us). A peer that bonded us refuses a new IRK for the same identity address: macOS,
  * "already paired, with a different irk ... Unpair first" (2026-10-18), and the FM-1 then asked for the passkey at
  * every power-on */
+#if BLE_PERIPH || BLE_CEN_PAIR
 static void smp_own_irk(uint8_t irk[16])
 {
     static const uint8_t K[16] = {'O', 'p', 't', 'i', 'm', 'i', 's', 't', ' ', 'I', 'R', 'K', ' ', 'v', '1', 0};
@@ -162,6 +169,7 @@ static void smp_own_irk(uint8_t irk[16])
     ble_cpy(in, own, 6);
     ble_aes128(K, in, irk);
 }
+#endif
 
 #if BLE_LTK_DERIVE
 /* (JIANT V10.32) our LTK made again, never kept (Core Vol 3 Part H 5.2.2's idea: derived from EDIV / Rand): AES-128 of
@@ -190,6 +198,7 @@ BLE_API void ble_smp_ltk_of(const uint8_t rand[8], uint16_t ediv, uint8_t ltk[16
 #include "ble_smp_init.c"                       /* the initiator (the master of the link) */
 #endif
 
+#if BLE_PERIPH                                   /* the responder (a central connected to us): the whole machine */
 static void smp_pair_req(const uint8_t *p)
 {
     uint8_t *r = bsmp.pres;
@@ -281,6 +290,7 @@ static void smp_our_keys(void)
     }
     bsmp.ours = 0;
 }
+#endif
 
 BLE_API void ble_host_encrypted(void)
 {
@@ -290,13 +300,16 @@ BLE_API void ble_host_encrypted(void)
         return;
     }
 #endif
+#if BLE_PERIPH
     if (bsmp.st != S_ENC)
         return;                                 /* (a returning central's LTK: nothing to do) */
     bsmp.st = S_KEYS;
     smp_our_keys();
     smp_done_if();
+#endif
 }
 
+#if BLE_PERIPH
 /* the STK while a pairing waits for its encryption (the LL asks with EDIV 0, Rand 0) */
 BLE_API int ble_smp_stk(const uint8_t rand[8], uint16_t ediv, uint8_t ltk[16])
 {
@@ -325,6 +338,7 @@ static void smp_their_key(const uint8_t *p)
         bsmp.theirs &= (uint8_t)~SMP_KD_SIGN;
     smp_done_if();
 }
+#endif
 
 /* the length of each command we take (0: not taken) */
 static const uint8_t SMP_LEN[12] = {0, 7, 0, 17, 17, 2, 17, 11, 17, 8, 17, 0};
@@ -344,6 +358,9 @@ BLE_API void ble_smp_rx(const uint8_t *p, uint16_t n)
     if (smp_cen_refuse(p, n))
         return;
 #endif
+#if !BLE_PERIPH
+    (void)op;                                   /* (BLE_PERIPH off: a link only exists as our master's, taken above) */
+#else
     if (op >= sizeof SMP_LEN || !SMP_LEN[op]) {
         if (op != SMP_SEC_REQ && op != SMP_PAIR_RSP)
             smp_fail(SMP_E_CMD);                /* (Secure Connections' public key etc.: not supported) */
@@ -377,6 +394,7 @@ BLE_API void ble_smp_rx(const uint8_t *p, uint16_t n)
         smp_their_key(p);
         return;
     }
+#endif
 }
 
 #endif
