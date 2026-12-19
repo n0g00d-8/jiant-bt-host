@@ -160,7 +160,7 @@ BLE_API __attribute__((noinline)) void ble_scan_add(struct ble_scan_tab *t, cons
         e->rssi = rssi;
     if (e->hits < 255u)
         e->hits++;
-    if (ad.name_type && (ad.name_type == 0x09u || e->name_type != 0x09u)) {
+    if (ad.name_type && (ad.name_type == 0x09u || e->name_type != 0x09u) && BLE_SCAN_ACTIVE) {
         char nm[BLE_NAME_MAX + 1u];
         uint32_t k;
         sc_name(nm, ad.name, ad.name_len);

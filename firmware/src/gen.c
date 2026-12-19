@@ -277,7 +277,7 @@ static int gtriad_ok(const gch_t *c)                    /* major or minor (dimin
 }
 /* the quality as this degree of the mode takes it: a natural ninth only (never b9), no 11 over a major third, a 6
  * major, a fourth perfect, a fifth perfect; a coloured chord a triad or a seventh */
-C2_IN static uint32_t gq_fix(const gch_t *c, uint32_t q)
+static uint32_t gq_fix(const gch_t *c, uint32_t q)   /* (bt-host) back in the image: C2SEG pays for HOST */
 {
     if (c->alt) return q == Q_TRI || q == Q_SUS2 || q == Q_SUS4 || q == Q_POWER || q == Q_ADD9 ? (q == Q_POWER ? q : Q_TRI) : Q_7;
     if ((q == Q_7 || q == Q_9) && giv(c, 2) == 3 && giv(c, 6) == 11 && HXF(gs.hx) != HF_JAZZ && HXF(gs.hx) != HF_CINE)
@@ -311,7 +311,7 @@ static int gprog_ok(const gprog_t *p)            /* (V10.6z4: gen_pick's only; V
     return 1;
 }
 /* chord j's second half another chord (the plan has room, the chord a bar at least, the new one a chord of the mode) */
-BTAPP_FN static int gsplit(uint32_t j, uint32_t deg, uint32_t q, uint32_t f)   /* (the segment's: gplan's callers asked
+static int gsplit(uint32_t j, uint32_t deg, uint32_t q, uint32_t f)   /* (bt-host) back in the image. (the segment's: gplan's callers asked
                                                          * bt_hw_seg() first) */
 {
     gch_t c;
@@ -1015,7 +1015,7 @@ BTAPP_FN static void gen_bass(track_t *t, uint32_t len)   /* (V10.7.56: the segm
 
 /* -------------------------------------------------------------------------------------------------- chords --- */
 /* the chord at step i voiced for a track (its own last voicing): the pads' rootless where jazz has the bass on the root */
-C2_IN static uint32_t gchord_at(uint32_t i, int32_t lo, int32_t hi, int32_t *n, int32_t *prev, uint32_t *np, uint32_t mode, int rootless)
+static uint32_t gchord_at(uint32_t i, int32_t lo, int32_t hi, int32_t *n, int32_t *prev, uint32_t *np, uint32_t mode, int rootless)   /* (bt-host) as gq_fix */
 {
     const gch_t *c = gchord(i);
     uint32_t q = c->q;
@@ -2067,7 +2067,7 @@ static __attribute__((noinline)) void gen_evolve(track_t *t, uint32_t r)
     if (r != RL_BASS && !t->p[P_APDEP]) { t->p[P_APDEP] = (int16_t)(12u + 4u * r); t->p[P_APSYNC] = 1; t->p[P_APRATE] = (int16_t)(k & 1u); }
     if (!t->p[P_ED_SHP] && (r == RL_LEAD || r == RL_ARP)) t->p[P_ED_SHP] = (int16_t)(2u * r + 4u);
 }
-BTAPP_FN static void gen_fxs(track_t *t, uint32_t r)
+static void gen_fxs(track_t *t, uint32_t r)   /* (bt-host) back in the image: BTSEG pays for HOST */
 {
     uint32_t s = ((uint32_t)gs.g->dtype >> 2) % (FXS_WARM + 1u);
     const uint8_t *f;

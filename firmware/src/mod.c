@@ -1102,7 +1102,7 @@ static char mod_dst_scope(const track_t *t, uint32_t d)
     return 'T';
 }
 
-BTAPP_FN static const char *mod_dst_name_bt(const track_t *t, int32_t v)
+static const char *mod_dst_name_bt(const track_t *t, int32_t v)   /* (bt-host) back in the image: BTSEG pays for HOST */
 {
     uint32_t e = eng_idx(t->eng_req), k;
     v = clamp(v, 0, MD_N - 1);

@@ -13,7 +13,8 @@
 #include "ble_cfg.h"
 
 #ifndef BLE_SCAN_N
-#define BLE_SCAN_N 8u                    /* devices kept (listed or waiting for their scan response) */
+#define BLE_SCAN_N 6u                    /* (bt-host) devices kept: 4 is plenty for the HOST's auto-connect, and
+                                          * the table's RAM comes out of the pool's headroom */
 #endif
 #ifndef BLE_SCAN_AGE_MS
 #define BLE_SCAN_AGE_MS 10000u           /* a listed device not heard for this long goes from the list */
@@ -21,7 +22,8 @@
 #ifndef BLE_SCAN_AGE_UNCONF_MS
 #define BLE_SCAN_AGE_UNCONF_MS 3000u     /* an unconfirmed one (no BLE-MIDI UUID seen yet) */
 #endif
-#define BLE_NAME_MAX 16u                 /* a name kept (the store's too), cut longer ones */
+#define BLE_NAME_MAX 16u                 /* a name kept (the store's too), cut longer ones (the store is a fixed
+                                          * 70-octet VM record: this cannot shrink) */
 
 /* what one report's AD structures say */
 struct ble_ad {

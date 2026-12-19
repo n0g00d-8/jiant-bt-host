@@ -314,145 +314,13 @@ static __attribute__((noinline)) void menu_panel(void)
         }
     }
 }
-/* (V10.14) MENU > SYSTEM > BLUETOOTH, OCT+ while ON and running (ui.menu 3): PROX's page in the panel, its texts and
- * code in the segment (bt.c BTAPP_*; it opens only with the radio running: the segment checked). A meter of PROX, the
- * level and the last RSSI word (hex), the two points; OCT- stores FAR (the hand away), OCT+ NEAR (the hand on the back
- * over the antenna, top left); SELECT or ALGORITHM back to the rows, HOME closes the menu (saved there, menu_close) */
-#define BPC_MS 2500u
-static struct { uint32_t t0, ts; uint8_t on, n, v[64]; } bpc __attribute__((section(".bss.bpc")));   /* (V10.6z8) a point
-                                                         * being taken (bt_cal_tick): 1 FAR 2 NEAR, its samples */
-/* (the texts one after the other, each after the one before's NUL: BPS(i) the i-th; no row padded to the longest) */
-static const char BP_P[] BTAPP_RO = "BLUETOOTH \xB7 PROX\0""SELECT: BACK\0""NOT CONNECTED\0""NOT CALIBRATED\0""OCT-  FAR: PHONE AWAY\0"
-                                     "OCT+  NEAR: PHONE ON THE\0""FM-1, TOP LEFT (ANTENNA)\0""PROX FAR SET\0""PROX NEAR SET\0""LEVEL \0"
-                                     "   RAW \0""FAR \0""   NEAR \0""%\0""K1 MIN \0""%  K2 MAX \0""%  K3 SPD ";
-static const uint8_t BP_O[17] BTAPP_RO = {0, 17, 30, 44, 59, 81, 106, 131, 144, 158, 165, 173, 178, 187, 189, 197, 208};
-#define BPS(i) (BP_P + BP_O[i])
-BTAPP_FN static void bt_prox_panel(const aafont_t *fx, const aafont_t *fm, const aafont_t *fs)   /* (the fonts
-                                                                                                  * from the app: V10.14) */
-{
-    char b[40];
-    uint32_t k;
-    int32_t p = mod_prox;
-    cv_text(10, 6 - AF_X_CAP_Y, fx, BPS(0), T_THEME);
-    cv_text_r(228, 6 - AF_X_CAP_Y, fx, BPS(1), T_DIM, T_SURF);
-    heat_bar(10, 18, p * 220 / 32767, 220, 14, T_ACCENT);   /* (V10.7.7: cold to hot, the thermal palette) */
-    fmt_int(b, p * 100 / 32767);
-    str_cat(b, BPS(13), 2);
-    cv_text(10, 40 - AF_M_CAP_Y, fm, b, T_TEXT);
-    if (bp.conn && bp.have) {
-        str_cpy(b, BPS(9), sizeof b);
-        fmt_fix(b + str_len(b), bp.lvl * 10 / 256, 1);
-        str_cat(b, BPS(10), 10);
-        for (k = 0; k < 4u; k++)
-            b[str_len(b) + 1u] = 0, b[str_len(b)] = "0123456789ABCDEF"[bp.raw >> (12u - 4u * k) & 15u];
-        b[str_len(b) + 3u] = 0;                         /* (V10.18) the reading used: "R" its word, its kind */
-        k = str_len(b);
-        b[k] = ' '; b[k + 1u] = (char)('0' + bp.src / 3u); b[k + 2u] = "WLH"[bp.src % 3u];
-    } else
-        str_cpy(b, BPS(2), sizeof b);
-    cv_text(10, 64 - AF_S_CAP_Y, fs, b, T_TEXT);
-    {                                                   /* (V10.19) the link as seen: the radio's link, the RSSI hook's
-                                                         * packets, the good packets received (16 bits each) */
-        uint32_t d = bt_hw_rxdiag();
-        str_cpy(b, bt_hw_status() & 1u ? "L1 " : "L0 ", sizeof b);
-        fmt_frac(b + str_len(b), (int32_t)(d & 0xFFFFu), (int32_t)(d >> 16));
-        cv_text_r(228, 64 - AF_X_CAP_Y, fx, b, T_DIM, T_SURF);
-    }
-    if (bp.conn && bp.have) {                           /* (V10.18) the four words, to read off the screen */
-        for (k = 0; k < 16u; k++)
-            b[k + k / 4u] = "0123456789ABCDEF"[bp.w4[k / 4u] >> (12u - 4u * (k & 3u)) & 15u];
-        b[4] = b[9] = b[14] = ' '; b[19] = 0;
-        cv_text_r(228, 44 - AF_X_CAP_Y, fx, b, T_DIM, T_SURF);
-    }
-    if (bpc.on) {                                       /* (V10.6z8) a point being taken: how far */
-        str_cpy(b, bpc.on > 1u ? "HOLD STILL: NEAR " : "HOLD STILL: FAR ", sizeof b);
-        fmt_cat(b, (int32_t)((fm1_ms - bpc.t0) * 100u / BPC_MS));
-        str_cat(b, BPS(13), 2);
-    } else if (BT_CAL[0] != BT_CAL[1]) {
-        str_cpy(b, BPS(11), sizeof b);
-        fmt_fix(b + str_len(b), BT_CAL[0] * 5, 1);
-        str_cat(b, BPS(12), 10);
-        fmt_fix(b + str_len(b), BT_CAL[1] * 5, 1);
-    } else
-        str_cpy(b, BPS(3), sizeof b);
-    cv_text(10, 82 - AF_S_CAP_Y, fs, b, T_MID);
-    for (k = 0; k < 3u; k++)
-        cv_text(10, 95 + 11 * (int32_t)k - AF_X_CAP_Y, fx, BPS(4u + k), T_DIM);   /* (9 px capitals: 11 apart) */
-    str_cpy(b, BPS(14), sizeof b);                     /* (V10.61) KNOB 1 MIN, KNOB 2 MAX, KNOB 3 SPEED */
-    fmt_cat(b, BT_MIN());
-    str_cat(b, BPS(15), 16);
-    fmt_cat(b, BT_MAX() < BT_MIN() + 10 ? BT_MIN() + 10 : BT_MAX());
-    str_cat(b, BPS(16), 16);
-    fmt_cat(b, (int32_t)BT_SPEED() + 1);
-    cv_text(10, 129 - AF_S_CAP_Y, fs, b, T_TEXT);       /* (inside the panel: it stood at 136, cut at the foot) */
-}
-static __attribute__((noinline)) void bt_prox_input(uint32_t up, uint32_t dn)   /* (V10.6z8: out of the full segment) */
-{
-    int32_t z = 0, v = 0, w = 0;
-    if (panel_enc(EN_SELECT) || panel_enc(EN_ALGO)) {
-        ui.menu = 1;
-        ui.force = 1;
-    } else if ((z = panel_enc(EN_K1)) != 0 || (v = panel_enc(EN_K2)) != 0 || (w = panel_enc(EN_K3)) != 0) {
-        /* (V10.61) MIN, MAX, SPEED (saved with the settings, as FAR / NEAR) */
-        BT_TUNE[0] = (uint8_t)clamp(BT_MIN() / 5 + z, 0, 18);
-        BT_TUNE[1] = (uint8_t)clamp((100 - BT_MAX()) / 5 - v, 0, 18);   /* (clockwise: MAX up) */
-        BT_TUNE[2] = (uint8_t)clamp((int32_t)BT_SPEED() + w, 0, 4);
-        ui.force = 1;
-    } else if (up || dn) {
-        if (!bp.conn || !bp.have) {
-            ui_message(BPS(2));
-            return;
-        }
-        bpc.on = (uint8_t)(up + 1u);                    /* (V10.6z8: ~2.5 s of it, bt_cal_tick) */
-        bpc.n = 0;
-        bpc.t0 = bpc.ts = fm1_ms;
-        ui_message("HOLD STILL...");
-        ui.force = 1;
-    }
-}
-/* (V10.6z8, a Discord user: "near / far jump chaotically") a point stored is the median of BPC_MS of the level (a
- * sample every 40 ms: an advertisement's RSSI is noisy, one reading was a lottery), not the reading of the press.
- * menu_input runs it each frame while PROX's page is up (away longer: dropped) */
-static __attribute__((noinline)) void bt_cal_tick(void)
-{
-    uint32_t i, j, n, k = bpc.on - 1u;
-    uint8_t x;
-    if (!bpc.on)
-        return;
-    if (fm1_ms - bpc.t0 >= BPC_MS + 1000u) {
-        bpc.on = 0;
-        return;
-    }
-    if (bp.conn && bp.have && fm1_ms - bpc.ts >= 40u && bpc.n < sizeof bpc.v) {
-        bpc.ts = fm1_ms;
-        bpc.v[bpc.n++] = (uint8_t)clamp((bp.lvl + 64) >> 7, 0, 252);
-    }
-    if (fm1_ms - bpc.t0 < BPC_MS)
-        return;
-    bpc.on = 0;
-    ui.force = 1;
-    if (!(n = bpc.n)) {
-        ui_message(BPS(2));
-        return;
-    }
-    for (i = 1; i < n; i++)                             /* (sorted: its middle) */
-        for (j = i; j && bpc.v[j - 1u] > bpc.v[j]; j--)
-            x = bpc.v[j], bpc.v[j] = bpc.v[j - 1u], bpc.v[j - 1u] = x;
-    BT_CAL[k] = bpc.v[n / 2u];
-    if (BT_CAL[0] && BT_CAL[1] && (BT_CAL[0] > BT_CAL[1] ? BT_CAL[0] - BT_CAL[1] : BT_CAL[1] - BT_CAL[0]) < 8u) {
-        ui_message("FAR AND NEAR TOO CLOSE");           /* (V10.20) under 4 levels apart: noise, not distance */
-        return;
-    }
-    ui_message(BPS(7u + k));
-}
-static uint32_t bt_prox_sig(void) { return ui.menu == 3 ? (bpc.on ? (fm1_ms - bpc.t0) / 100u * 67u : 0u) + (uint32_t)mod_prox * 31u + bp.raw * 977u + bp.w4[0] * 13u + bp.w4[1] * 17u + bp.w4[2] * 19u + bp.w4[3] * 23u + bp.src * 29u + bp.have * 37u + bp.seen * 41u + (bt_hw_rxdiag() >> 4) * 43u + bp.conn * 5u + BT_CAL[0] * 3u + BT_CAL[1] * 7u + BT_TUNE[0] * 11u + BT_TUNE[1] * 53u + BT_TUNE[2] * 59u : 0u; }
 
 static __attribute__((noinline)) void draw_menu(void)
 {
     uint32_t sig;
     sig = ui.menu * 7u + ui.menu_sel * 131u + settings.palette * 1009u + settings.lowcut * 7919u + settings_hold * 3511u +
           settings_leds * 6151u + ui_prefs * 4099u + song.rec * 65537u + song.sel * 13u +
-          ui_rec_prefs * 92821u + ui_scr * 131071u + ui.mlv * 0x9E3779B1u + bt_hw_status() * 40961u + bt_up * 77u + bt_prox_sig() +   /* (#157: SCREEN OFF's value redraws its row) */
+          ui_rec_prefs * 92821u + ui_scr * 131071u + ui.mlv * 0x9E3779B1u + bt_hw_status() * 40961u + bt_up * 77u +   /* (#157: SCREEN OFF's value redraws its row) */
           (ui.menu == 2 ? ui.menu_scroll * 48611u : 0u) +
           (ui.menu == 2 ? (song.cpu_q8 >> 3) * 7741u + load_diag.peak * 3329u + load_diag.late * 1931u +
                           load_diag.shed * 2671u + (audio_halves / 64u) * 4657u : 0u);   /* (0.6.19) ABOUT's AUDIO LOAD: live (NOW in ~3 % steps) */
@@ -501,10 +369,7 @@ static __attribute__((noinline)) void draw_menu(void)
     cv_begin(240, LZ_GRAPH_H, T_BG);
     cv_rect(4, 0, 232, LZ_GRAPH_H, T_SURF);
     cv_bg = T_SURF;
-    if (ui.menu == 3)
-        bt_prox_panel(&AF_X, &AF_M, &AF_S);            /* (V10.14) */
-    else
-        menu_panel();
+    menu_panel();
     cv_blit(0, menu_py());
     draw_foot();
 }
@@ -538,15 +403,6 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
 {
     int32_t s;
     uint32_t k, up = (oct >> 1) & 1u, dn = oct & 1u;
-    if (ui.menu == 3) {                                /* (V10.14) PROX's page (only opened with the radio running) */
-        if (bt_up == BT_RUN) {
-            bt_prox_input(up, dn);
-            bt_cal_tick();
-        } else
-            ui.menu = 1;
-        enc_drop();
-        return;
-    }
     if (ui.menu == 2) {                                /* ABOUT: SELECT scrolls (bounded), OCT- back to the tabs */
         if (dn)
             ui.menu = 1, ui.force = 1;
@@ -570,10 +426,7 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
             ui.force = 1;
         }
     }
-    if (ui.menu_sel == MI_BT && up && bt_prox_ok()) {  /* (V10.14) BLUETOOTH ON: OCT+ opens PROX's page */
-        ui.menu = 3;
-        ui.force = 1;
-    } else if (ui.menu_sel < MI_VALUES) {
+    if (ui.menu_sel < MI_VALUES) {
         /* a step (OCT+ the next value, OCT- the previous); COLOR previews the palette, STYLE is drawn so from the next
          * frame (FX LATCH: the latched effects are off while the menu is up) */
         s += (int32_t)up - (int32_t)dn;

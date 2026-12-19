@@ -80,10 +80,8 @@ static int bt_hw_start(uint8_t addr[6])
 }
 static void bt_hw_enable(int on) { bt_seg_enable(on); }
 static uint32_t bt_hw_status(void) { return bt_up == BT_RUN ? bt_seg_status() : 0u; }
-/* (bt-host) the segment's RSSI ring and PROX's diagnostics are gone (the 72 KiB segment pays for HOST instead):
- * the PROX page stays, it just reads nothing */
-static uint32_t bt_hw_rssi(uint16_t *w, uint32_t *rd) { (void)w, (void)rd, (void)bt_up; return 0; }
-static uint32_t bt_hw_rxdiag(void) { return 0; }
+/* (bt-host) the segment's RSSI ring and PROX's diagnostics are gone with the PROX code (the 72 KiB segment pays
+ * for HOST instead) */
 /* the HOST role (MENU > SYSTEM > BLUETOOTH = HOST): every main-loop pass while the radio runs, then the connect,
  * the state and the cancel — only with the segment checked (bt_up BT_RUN), as every other call into it */
 static void bt_hw_poll(void) { if (bt_up == BT_RUN) bt_seg_host_poll(); }

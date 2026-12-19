@@ -43,7 +43,13 @@
                                                 * ble_gattc.c and the scanner is linked (level 3 = no SMP initiator);
                                                 * MENU > SYSTEM > BLUETOOTH's HOST connects to a BLE-MIDI device as the
                                                 * central. A peripheral that asks for security: BLE_CF_NEED_PAIR */
-#define BLE_SCAN_RING 4u                       /* (bt-host) the scan reports' ring (the main loop drains it) */
+#define BLE_SCAN_RING 1u                       /* (bt-host) the scan reports' ring (the main loop drains it each
+                                                * pass: one is enough, RAM is as tight as the segment) */
+#define BLE_LL_TX_RING 512u                    /* (bt-host) queued L2CAP frames, stock 1024: 512 B is ~6 s of MIDI at
+                                                * one PDU pair a connection event (2*(247+6) is the stack's own floor),
+                                                * and the byte comes straight out of the pool's headroom the HOST's
+                                                * code needed */
+#define BLE_LL_CTRL_Q 4u                       /* (as stock) */
 #define BLE_SCAN_ACTIVE 0                      /* (bt-host) listens only: the BLE-MIDI UUID sits in the advertisement,
                                                 * names (scan response) cost segment bytes this build has none of */
                                                /* (bt-host) BLE_LTK_DERIVE (V10.32) off: its ~400 B buy the HOST code
@@ -199,13 +205,11 @@ void bt_seg_enable(int on)
     fm1_ble_step(on ? FM1_BLE_STEP_ENABLE : FM1_BLE_STEP_SET_OFF);
     if (on != 1)
         ble_enable(0);                         /* off, AIR, or HOST: the advertising stops first */
-    ble_ll_scan(on == 2 || on == 3);           /* AIR (2): the scanner, nothing advertised; HOST (3): the scanner,
+    ble_ll_scan(on == 3);                      /* (bt-host) HOST (3): the scanner,
                                                 * and ble_central_connect takes the link */
     ble_enable(on != 0);
     if (on != 1)
         bs_linked = bt_oq.on = 0;
-    if (on == 3)
-        ble_scan_clear(&bs_tab);
     fm1_ble_irqs_hold(0);
 }
 

@@ -71,16 +71,16 @@ BTAPP_FN void bt_midi_rx(uint32_t pkt)
         fm1_irq_on();
 }
 #endif
-/* 0 OFF, 1 ON, (V10.35) 2 AIR: [25] bit 0 the radio on, bit 1 AIR (the scanner: no MIDI, every advertisement heard
- * around feeds PROX); (bt-host) 3 HOST: [25] bit 2, the FM-1 as the central: it scans for BLE-MIDI devices and
- * connects to one (its MIDI in / out as ADV's does; one link: while connected, no computer can connect here) */
-static uint32_t bt_get(void)
+/* (bt-host) 0 OFF, 1 ON, 3 HOST: [25] bit 0 the radio on, bit 2 HOST (the FM-1 as the central: it scans for
+ * BLE-MIDI devices and connects to one, its MIDI in / out as ADV's does; one link: while connected, no computer
+ * can connect here). (V10.35) 2 AIR is gone: its PROX left the segment, the room pays for HOST */
+static __attribute__((noinline)) uint32_t bt_get(void)
 {
     if (BT_ROW[0] != BT_MARK)
         return 0;
     if (!(BT_ROW[1] & 1u))
         return BT_ROW[1] & 4u ? 3u : 0u;
-    return BT_ROW[1] & 2u ? 2u : 1u;
+    return 1u;
 }
 static void bt_set(uint32_t on)
 {
@@ -89,7 +89,7 @@ static void bt_set(uint32_t on)
         memset(r, 0, 8);
         r[0] = BT_MARK;
     }
-    r[1] = (uint8_t)((r[1] & ~7u) | (on == 3u ? 4u : on ? 1u | (on == 2u) << 1 : 0u));
+    r[1] = (uint8_t)((r[1] & ~7u) | (on >= 2u ? 4u : on ? 1u : 0u));   /* (bt-host) the menu's third value is HOST */
 }
 static void bt_start(void)
 {
@@ -146,9 +146,7 @@ static const char *bt_vname(uint32_t v)
         str_cpy(bt_val, s == 3u ? "CONN" : s ? "LINK" : f ? "SCAN!" : "SCAN", sizeof bt_val);
         return bt_val;
     }
-    str_cpy(bt_val, v == 2u ? "AIR" : st & 1u ? "CONN" : "ADV", sizeof bt_val);
-    if (v == 2u)
-        return bt_val;
+    str_cpy(bt_val, st & 1u ? "CONN" : "ADV", sizeof bt_val);
     if (n) {
         str_cat(bt_val, " ", 2);
         fmt_cat(bt_val, (int32_t)n);
@@ -171,145 +169,12 @@ static void bt_boot(uint32_t clean)
     }
     bt_crumb = 0;
 }
-/* (V10.14) PROX, the proximity source (mod.c MS_PROX, mod_prox 0..32767): the RSSI of every good packet on the link
- * (bt_seg.c, 89..133 a second while a central is connected) as a level, (w & 63) + (w >> 8 & 63) (0..126: the stack's
- * stand-in, ble_scan_strength; larger is taken as weaker, [I]: the gain table is unknown), the median of the last five,
- * then one pole over ~6 packets (~50-70 ms); mapped by the two points the user stores on MENU > SYSTEM > BLUETOOTH's
- * page (ui_menu.c bt_prox_panel: OCT- FAR, the hand away; OCT+ NEAR, the hand on the back over the antenna, top left)
- * to 0..1, clamped, whichever way the level goes. No packets (a flash write): held. No central, BLUETOOTH OFF: back to 0
- * (31/32 every 10 ms, ~0.3 s); never started: 0. The points: favorites.factory[6][22] FAR, [23] NEAR (TRIO's retired
- * row, always 0 before: equal, not calibrated, PROX 0), the level x 2. All of it in the segment (BTAPP_FN): run only
- * while the radio runs (bt_up BT_RUN: the segment checked) */
-#define BT_CAL (&favorites.factory[6][22])
-static struct {
-    uint32_t rd, t;                                     /* the segment's ring read so far; the last 10 ms step */
-    int32_t lvl;                                        /* the level, Q8 */
-    uint16_t raw;                                       /* the last RSSI word */
-    uint8_t win[9], wn, have, conn;                     /* the median's last nine (wn 0..17); a level; a central */
-    uint16_t w4[4];                                     /* (V10.18) the packet's four RSSI words, last */
-    uint8_t mn[12], mx[12], src, lock, seen;            /* (V10.18) each reading's range on this link; the one used; kept
-                                                         * (a point stored); a link seen */
-    int32_t alo, ahi;                                   /* (V10.6z6) SWARM's range of the level, not calibrated (Q8) */
-    int32_t hl;                                         /* (V10.6z8) AIR: the level PROX maps, a level's backlash (Q8) */
-} bp;
-/* (V10.61, the user's ask: a narrower field, PROX let go without taking the phone far away) thresholds over the
- * calibrated FAR .. NEAR, in 5 % steps: [19] MIN 0..18 (0 .. 90 %: under it PROX is 0, so a phone a little away
- * already lets go), [20] MAX as 100 % - 5 % x [20] (0..18: over it PROX is full), always 10 % over MIN; [21] SPEED
- * 0..4: the level's smoothing 1/32 (as before, ~0.3 s) 1/16 1/8 1/4 1/2 (the fastest, the noisiest). 0 0 0 as V10.60 */
-#define BT_TUNE (&favorites.factory[6][19])
-#define BT_MIN() ((int32_t)(BT_TUNE[0] > 18u ? 0u : BT_TUNE[0]) * 5)
-#define BT_MAX() (100 - (int32_t)(BT_TUNE[1] > 18u ? 0u : BT_TUNE[1]) * 5)
-#define BT_SPEED() ((uint32_t)(BT_TUNE[2] > 4u ? 0u : BT_TUNE[2]))
-static __attribute__((noinline)) int32_t bt_prox_map(int32_t lvl)   /* (V10.8.3: out of the segment, 44 B over) */
-{
-    int32_t f = (int32_t)BT_CAL[0] << 7, n = (int32_t)BT_CAL[1] << 7, lo = BT_MIN(), hi = BT_MAX(), p;
-    if (f == n)
-        return 0;
-    if (hi < lo + 10)
-        hi = lo + 10;
-    p = clamp((lvl - f) * 32767 / (n - f), 0, 32767);
-    return clamp((p - 32767 * lo / 100) * 100 / (hi - lo), 0, 32767);
-}
-/* (V10.6z6) SWARM's closeness (eng_input.c sw_pxv): a central's link (ON, connected; not AIR's scan), as PROX maps it;
- * the points not stored, the level's own range (its lowest and highest, each relaxing towards it, ~10 s), larger nearer.
- * The points too, for AIR's devices */
-BTAPP_FN static void bt_sw_prox(uint32_t conn)
-{
-    int32_t l = bp.lvl;
-    sw_pxf = (int16_t)(BT_CAL[0] << 7);
-    sw_pxn = (int16_t)(BT_CAL[1] << 7);
-    if (!conn || !bp.have || bt_get() != 1u) {
-        sw_pxon = 0;
-        return;
-    }
-    if (!sw_pxon)
-        bp.alo = bp.ahi = l;
-    bp.alo = l < bp.alo ? l : bp.alo + ((l - bp.alo) >> 10);
-    bp.ahi = l > bp.ahi ? l : bp.ahi - ((bp.ahi - l) >> 10);
-    sw_pxv = (int16_t)(BT_CAL[0] != BT_CAL[1] ? mod_prox : clamp((l - bp.alo) * 32767 / (bp.ahi - bp.alo > 1536 ? bp.ahi - bp.alo : 1536), 0, 32767));
-    sw_pxon = 1;
-}
-/* (V10.6z8, a Discord user: AIR's FAR / NEAR "jump chaotically") AIR's level (advertisements, every device's, far
- * noisier than a central's link): smoothed twice as long and, before PROX maps it, held within one level of it (a
- * backlash: the noise left under a level moves nothing) */
-BTAPP_FN static void bt_prox_step(const uint16_t *w, uint32_t n, uint32_t conn, uint32_t now)
-{
-    uint32_t i, j, k, m[9], air = bt_get() == 2u;
-    if (!conn)
-        bp.have = bp.wn = 0;
-    bp.conn = (uint8_t)conn;
-    for (i = 0; conn && i < n; i++) {
-        bp.raw = w[i];
-        bp.win[bp.wn % 9u] = (uint8_t)((w[i] & 63u) + (w[i] >> 8 & 63u));
-        bp.wn = (uint8_t)(bp.wn < 17u ? bp.wn + 1u : 9u);
-        k = bp.wn < 9u ? bp.wn : 9u;
-        for (j = 0; j < k; j++) {                       /* (sorted in) */
-            uint32_t x = bp.win[j], q = j;
-            for (; q && m[q - 1u] > x; q--)
-                m[q] = m[q - 1u];
-            m[q] = x;
-        }
-        bp.lvl = bp.have ? bp.lvl + ((int32_t)(m[k / 2u] << 8) - bp.lvl) / ((32 << 2 * air) >> BT_SPEED()) : (int32_t)(m[k / 2u] << 8);   /* (V10.20:
-                                                         * the median of nine, ~32 packets: ~0.3 s; was five, ~6: on
-                                                         * the hardware a random sample and hold, the channels' hops) */
-        bp.have = 1;
-    }
-    if (conn && bp.have) {
-        bp.hl = air ? clamp(bp.hl, bp.lvl - 384, bp.lvl + 384) : bp.lvl;
-        mod_prox = (int16_t)bt_prox_map(bp.hl);
-        bp.t = now;
-        if (n)
-            bt_sw_prox(conn);                           /* (V10.6z6: SWARM's, a packet at a time) */
-        return;
-    }
-    bt_sw_prox(0);
-    if (now - bp.t > 1000u)
-        bp.t = now - 1000u;
-    for (; now - bp.t >= 10u; bp.t += 10u)
-        mod_prox = (int16_t)(mod_prox - (mod_prox + (31 >> BT_SPEED())) / (32 >> BT_SPEED()));
-}
-/* (V10.18) twelve readings of a packet: each of its four words as V10.14's level ((w & 63) + (w >> 8 & 63)), its low
- * byte / 2, its high byte / 2. (V10.20) The one used is fixed again: word 0 (RSSI2 / 3 by the buffer) as the level, the
- * gain index and the raw value together. V10.18 took the reading whose range grew widest, which on the hardware was a
- * lone byte jumping at random (the noisiest, not the one that follows the distance); V10.17's still page was only the
- * redraw (V10.19). The four words stay on the page */
-BTAPP_FN static uint32_t bt_prox_rd(const uint16_t *q, uint32_t c)
-{
-    uint32_t w = q[c / 3u];
-    return c % 3u == 0u ? (w & 63u) + (w >> 8 & 63u) : c % 3u == 1u ? (w & 255u) >> 1 : w >> 9;   /* (0..127) */
-}
-BTAPP_FN static void bt_prox_feed(const uint16_t *w, uint32_t n, uint32_t conn, uint32_t now)   /* n packets of 4 */
-{
-    uint16_t v[16];
-    uint32_t i, c, best;
-    n = n > 16u ? 16u : n;
-    if (!conn)
-        bp.seen = 0;
-    for (i = 0; conn && i < n; i++) {
-        (void)best;                                     /* (V10.20: the reading fixed, see above) */
-        bp.seen = 1;
-        c = bt_prox_rd(&w[4u * i], bp.src);
-        c = c > 126u ? 126u : c;                        /* (as bt_prox_step reads it: two halves of 0..63) */
-        v[i] = (uint16_t)(c / 2u | (c - c / 2u) << 8);
-        for (c = 0; c < 4u; c++)
-            bp.w4[c] = w[4u * i + c];
-    }
-    bt_prox_step(v, conn ? n : 0u, conn, now);
-    if (n && conn)
-        bp.raw = bp.w4[bp.src / 3u];
-}
-BTAPP_FN static void bt_prox_tick(void)
-{
-    uint16_t w[64];
-    uint32_t n = bt_hw_rssi(w, &bp.rd);
-    bt_prox_feed(w, n, bt_get() && (bt_hw_status() & 5u), fm1_ms);   /* (a central's link, or AIR's scan) */
-}
-static uint32_t bt_prox_ok(void) { return bt_up == BT_RUN && bt_get(); }   /* (the PROX page opens: ui_menu.c) */
-/* (bt-host) HOST's policy, cold: in the segment (BTAPP_FN), run only while the radio runs. Scan, and connect to the
- * BLE-MIDI device listed first; a device given up on or lost: try the next one of the list 3 s later, the scan re-armed
- * when the last attempt is over. READY: the link runs on its own (ble_midi_ready, the MIDI path as ADV's) */
+/* (bt-host) HOST's policy, cold: runs only while the radio runs (bt_up BT_RUN: the segment checked from bt_start).
+ * Scan, and connect to the BLE-MIDI device listed first; a device given up on or lost: try the next one of the list
+ * 3 s later, the scan re-armed when the last attempt is over. READY: the link runs on its own (ble_midi_ready, the
+ * MIDI path as ADV's). Plain app code now: PROX's code left its room in the image (bt_hw.c guards every call) */
 static struct { uint32_t t_try; uint8_t pick; } bh;
-BTAPP_FN static void bt_host_tick(void)
+static void bt_host_tick(void)
 {
     uint32_t c = bt_hw_cstate(), s = c & 3u;
     bt_hw_poll();                                       /* the scan's reports into the table, the table's age */
@@ -336,10 +201,6 @@ static void bt_tick(void)                               /* main loop: the saved 
 {
     if (!bt_up && bt_get() && !song.playing && fm1_ms > 3000u)
         bt_start();
-    if (bt_up == BT_RUN) {
-        if (bt_get() == 3u)
-            bt_host_tick();
-        else
-            bt_prox_tick();                             /* (V10.14) PROX */
-    }
+    if (bt_up == BT_RUN && bt_get() == 3u)
+        bt_host_tick();                                 /* (bt-host) PROX's tick is gone with its RSSI ring */
 }

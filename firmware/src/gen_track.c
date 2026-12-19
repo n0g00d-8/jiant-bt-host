@@ -9,7 +9,7 @@ static const char *const TG_ROLE[] BTAPP_RO = {"BASS","CHORDS","LEAD","ARP"};
 static int trackgen_ok(const track_t *t)
 {return eng_ok(t->eng_req)&&t->eng_req!=ENGI_INPUT;}
 
-BTAPP_FN static void trackgen_knob_bt(uint32_t k,int32_t s)
+static void trackgen_knob_bt(uint32_t k,int32_t s)   /* (bt-host) back in the image */
 {
     tg_config_t *c=&tg_config[song.sel%NTRK];
     if(!k) c->genre=gen_genre_next(c->genre,s);
