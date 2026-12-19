@@ -41,6 +41,7 @@ static uint32_t bt_hw_dev(uint32_t i, char *name, uint32_t *bars);
 static uint32_t bt_hw_go(uint32_t i);                    /* connect to listed device i as the central */
 static void bt_hw_cancel(void);
 static uint32_t bt_hw_cstate(void);                      /* [1:0] IDLE/CONNECTING/SETUP/READY, [7:4] fail, [15:8] code */
+static uint32_t bt_hw_host_n(void);                      /* (debug 2026-12-19) the scan table's listed count */
 /* (V10.13) code and constants of the app's own that live in the segment (app.ld .bt: flash 0xEA000, outside the full
  * app slot), cold and never needed by the sound: read or called only once bt_hw_seg() said the segment is this build's
  * (its CRC-32 covers them), or from the segment itself; without it they are missing (MENU > ABOUT's credits), never
@@ -56,6 +57,7 @@ static void bt_hw_poll(void) { }
 static uint32_t bt_hw_go(uint32_t i) { (void)i; return 0; }
 static void bt_hw_cancel(void) { }
 static uint32_t bt_hw_cstate(void) { return 0; }
+static uint32_t bt_hw_host_n(void) { return 0; }
 #endif
 #if FELUCCA_BT
 /* (V10.13) a BLE-MIDI message received (bt_seg.c ble_app_midi_in: channel messages, the clock, START CONTINUE STOP) into
@@ -144,6 +146,7 @@ static const char *bt_vname(uint32_t v)
                                                          * up, CONN, or the last failure: E + the fail nibble */
         uint32_t c = bt_hw_cstate(), s = c & 3u, f = c >> 4 & 15u;
         str_cpy(bt_val, s == 3u ? "CONN" : s ? "LINK" : f ? "SCAN!" : "SCAN", sizeof bt_val);
+        if (!s) fmt_cat(bt_val, (int32_t)bt_hw_host_n());   /* (debug) the listed BLE-MIDI devices */
         return bt_val;
     }
     str_cpy(bt_val, st & 1u ? "CONN" : "ADV", sizeof bt_val);

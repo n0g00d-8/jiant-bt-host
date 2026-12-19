@@ -14,6 +14,7 @@ void bt_seg_host_poll(void);
 uint32_t bt_seg_host_go(uint32_t i);
 void bt_seg_host_cancel(void);
 uint32_t bt_seg_host_state(void);
+uint32_t bt_seg_host_n(void);
 /* build.py finds this by name and writes the segment's payload length and CRC-32 into the image (a section of its own,
  * after the code: in .rodata it would move the sound's tables, tools/audio_layout.txt 'r' rows) */
 __attribute__((used, section(".rodata.btwant"))) static const volatile uint32_t bt_want[3] = {0x544E5742u, 0u, 0u};   /* BWNT */
@@ -87,4 +88,5 @@ static uint32_t bt_hw_status(void) { return bt_up == BT_RUN ? bt_seg_status() : 
 static void bt_hw_poll(void) { if (bt_up == BT_RUN) bt_seg_host_poll(); }
 static uint32_t bt_hw_go(uint32_t i) { return bt_up == BT_RUN ? bt_seg_host_go(i) : 0u; }
 static void bt_hw_cancel(void) { if (bt_up == BT_RUN) bt_seg_host_cancel(); }
-static uint32_t bt_hw_cstate(void) { return bt_up == BT_RUN ? bt_seg_host_state() : 0u; }
+static uint32_t bt_hw_cstate(void) { if (bt_up == BT_RUN) return bt_seg_host_state(); return 0u; }
+static uint32_t bt_hw_host_n(void) { if (bt_up == BT_RUN) return bt_seg_host_n(); return 0u; }

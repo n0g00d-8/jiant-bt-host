@@ -122,7 +122,7 @@ ble_ll_set_adv_data 56 bt ll_adv_pdu ll_adv_start
 ble_midi_ready 70 bt
 ble_scan_add 1012 bt
 ble_scan_age 76 bt
-ble_scan_list 90 bt
+ble_scan_list 88 bt
 ble_wl82_event_irq 1512 bt ble_host_connected ble_ll_hw_event_end cb_channels fm1_ble_event_tail hw_rx_adv_late hw_rx_init hw_rx_scan hw_rx_service ll_conn_begin
 ble_wl82_rx_irq 1302 bt ble_ccm_ctr ble_ccm_mic hw_adv_find hw_adv_parse hw_rx_adv hw_rx_init hw_rx_scan hw_rx_service ll_close_by
 bm_emit 86 bt att_midi_in
@@ -140,7 +140,8 @@ bt_hw_status 24 text bt_seg_status
 bt_midi_rx 32 bt fm1_icfg fm1_irq_off fm1_irq_on midi_enqueue
 bt_seg_enable 152 bt ble_enable ble_ll_scan fm1_ble_irqs_hold
 bt_seg_host_cancel 20 bt ble_central_cancel fm1_ble_irqs_hold
-bt_seg_host_go 108 bt ble_central_connect ble_scan_list fm1_ble_irqs_hold
+bt_seg_host_go 112 bt ble_central_connect ble_scan_list fm1_ble_irqs_hold
+bt_seg_host_n 10 bt
 bt_seg_host_poll 102 bt ble_ll_scan_take ble_scan_add ble_scan_age
 bt_seg_host_state 24 bt
 bt_seg_start 4616 bt ! ble_enable ble_ll_set_adv_data fm1_bbp fm1_bbp_win_rd fm1_bbp_win_wr fm1_ble_irqs_hold fm1_rf_cal_bank fm1_rf_field fm1_rfc_anl_field fm1_rfc_before_187 fm1_rfc_cal_att fm1_rfc_get fm1_rfc_is187 fm1_rfc_lut fm1_rfc_rn_en fm1_rfspi
@@ -1093,7 +1094,7 @@ menu_step 90 text menu_flag menu_get menu_n str_eq
 menu_tab 34 text
 menu_text 202 text cv_text font_advance glyph kern
 menu_val 70 text menu_get menu_vname
-menu_vname 618 text bt_hw_cstate bt_hw_status fmt_cat menu_flag str_cat str_cpy str_nth vel_row
+menu_vname 652 text bt_hw_cstate bt_hw_status bt_seg_host_n fmt_cat menu_flag str_cat str_cpy str_nth vel_row
 midi_cc_map 118 text midi_cc_set
 midi_cc_set 42 text midi_val_set param_desc_of
 midi_channel 36 text
@@ -1878,7 +1879,7 @@ up_name 52 text up_rec
 up_name_ok 38 text
 up_parse 392 c2 memcpy memset up_migrate up_name_ok up_pat_norm up_set_value
 up_pat_norm 32 text
-up_pat_rank 36 text * up_has_pat
+up_pat_rank 36 text up_has_pat
 up_put 248 text favorite_set memcpy memset settings_save st_save transport_busy ui_message up_migrate up_rec
 up_rec 30 text
 up_set_name 60 text memset up_auto_name

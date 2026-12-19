@@ -199,6 +199,11 @@ uint32_t bt_seg_host_state(void)
     return (uint32_t)ble_central_state() | (uint32_t)ble_central_fail() << 4 |
            (uint32_t)ble_central_code() << 8;
 }
+uint32_t bt_seg_host_n(void)                    /* (debug 2026-12-19) the scan table's BLE-MIDI entry count */
+{
+    static uint8_t idx[BLE_SCAN_N];
+    return ble_scan_list(&bs_tab, idx);
+}
 
 void bt_seg_enable(int on)
 {
