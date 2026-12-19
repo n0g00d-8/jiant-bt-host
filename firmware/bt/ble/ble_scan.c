@@ -116,7 +116,7 @@ static void sc_listed(struct ble_scan_tab *t, struct ble_found *e)
     t->gen++;
 }
 
-BLE_API void ble_scan_add(struct ble_scan_tab *t, const uint8_t *pdu, uint32_t len, uint16_t rssi, uint32_t now_ms)
+BLE_API __attribute__((noinline)) void ble_scan_add(struct ble_scan_tab *t, const uint8_t *pdu, uint32_t len, uint16_t rssi, uint32_t now_ms)
 {
     struct ble_ad ad;
     struct ble_found *e;
@@ -180,7 +180,7 @@ BLE_API void ble_scan_add(struct ble_scan_tab *t, const uint8_t *pdu, uint32_t l
         sc_listed(t, e);
 }
 
-BLE_API void ble_scan_age(struct ble_scan_tab *t, uint32_t now_ms)
+BLE_API __attribute__((noinline)) void ble_scan_age(struct ble_scan_tab *t, uint32_t now_ms)
 {
     uint32_t i;
     for (i = 0; i < BLE_SCAN_N; i++) {
@@ -197,7 +197,7 @@ BLE_API void ble_scan_age(struct ble_scan_tab *t, uint32_t now_ms)
     }
 }
 
-BLE_API uint32_t ble_scan_list(const struct ble_scan_tab *t, uint8_t idx[BLE_SCAN_N])
+BLE_API __attribute__((noinline)) uint32_t ble_scan_list(const struct ble_scan_tab *t, uint8_t idx[BLE_SCAN_N])
 {
     uint32_t n = 0, i, k;
     for (i = 0; i < BLE_SCAN_N; i++)

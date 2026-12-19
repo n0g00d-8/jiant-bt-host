@@ -39,37 +39,22 @@
 #define BLE_DIAG 0                             /* (no counters, no console: as Melodee) */
 #define FELUCCA_BLE_BOND 1                     /* (V10.32) Just Works pairing with bonding, LL encryption: a central that asks
                                                 * to pair (Windows, some Macs and Androids) pairs, no PIN */
-#define FELUCCA_BLE_CENTRAL 3                  /* (V10.35) AIR: the scanner alone (no connecting out): every advertisement's
-                                                * RSSI to PROX (bs_rssi), nothing listed */
-#define BLE_SCAN_RING 1u                       /* (the list unused: AIR reads bs_rssi) */
-#define BLE_SCAN_ACTIVE 0                      /* (listens only: nothing sent) */
-#define BLE_LTK_DERIVE 1                       /* .. the bond's key made again from EDIV / Rand (ble_smp.c ble_smp_ltk_of):
-                                                * nothing kept, every bonded central back after a power-off */
+#define FELUCCA_BLE_CENTRAL 3                  /* (bt-host) the central role WITHOUT pairing: the whole of ble_central.c,
+                                                * ble_gattc.c and the scanner is linked (level 3 = no SMP initiator);
+                                                * MENU > SYSTEM > BLUETOOTH's HOST connects to a BLE-MIDI device as the
+                                                * central. A peripheral that asks for security: BLE_CF_NEED_PAIR */
+#define BLE_SCAN_RING 4u                       /* (bt-host) the scan reports' ring (the main loop drains it) */
+#define BLE_SCAN_ACTIVE 0                      /* (bt-host) listens only: the BLE-MIDI UUID sits in the advertisement,
+                                                * names (scan response) cost segment bytes this build has none of */
+                                               /* (bt-host) BLE_LTK_DERIVE (V10.32) off: its ~400 B buy the HOST code
+                                                * instead. ADV mode still pairs (Just Works, BLE_SMP_LEGACY), only the
+                                                * bond is no longer made again after a power-off: a computer pairs again */
 #include "fm1_cc.h"
 #include "fm1_time.h"
 #include "fm1_irq.h"
 #include "fm1_guard.h"
-/* (V10.14) PROX: the RSSI word of every good packet on the link (ble_hw_wl82.c hw_rx_service, the RX interrupt: one a
- * connection event, 89..133 a second), kept in a ring the app reads (bt_seg_rssi; src/bt.c filters it) */
-static volatile uint16_t bs_rq[8][4];        /* (V10.35: 8, was 16: the pool for AIR's scanner) */
-static volatile uint32_t bs_rw;
-/* (V10.18) all four RSSI words of the packet (RSSI2 / RSSI3 by the buffer first, as V10.14 read it, then the other, then
- * RSSI0, RSSI1): which one follows the distance is found by the app (src/bt.c bt_prox_tick) */
-static void bs_rssi(const volatile uint16_t *r, uint32_t b)
-{
-    volatile uint16_t *q = bs_rq[bs_rw & 7u];
-    q[0] = r[2u + (b & 1u)];
-    q[1] = r[3u - (b & 1u)];
-    q[2] = r[0];
-    q[3] = r[1];
-    RING_PUBLISH();
-    bs_rw++;
-}
-#define BLE_HW_RX_RSSI(r, b) bs_rssi(r, b)
-/* (SWARM) every advertisement heard while AIR scans, to the app's INPUT engine (src/eng_input.c bt_air_tap, the RX
- * interrupt: a copy into a table, no more): its PDU, its RSSI word as PROX reads it, its channel */
-void bt_air_tap(const uint8_t *p, uint32_t n, uint32_t w, uint32_t ch);
-#define BLE_HW_ADV_TAP(p, n, r, b, ch) bt_air_tap(p, n, (r)[2u + ((b) & 1u)], ch)
+/* (bt-host) PROX's RSSI words dropped: the 72 KiB segment (0xEA000, USR region, fixed by the stock v016 table) buys
+ * its room for the HOST role instead. The scanner's own RSSI word still reaches ble_scan_add (its list's rssi). */
 #include "ble/ble_stack.c"
 
 /* the segment's header, first in it (app.ld .bt_head): magic, payload length, CRC-32 of the payload (zlib), filled by
@@ -156,16 +141,71 @@ int bt_seg_start(const uint8_t addr[6])
     return 0;
 }
 
+/* (bt-host) HOST: the scanner's table, its reports served in the main loop (bt_seg_host_poll, ble_own.c's
+ * own_central_poll as the model), and a connection out (ble_central.c at this level: pair-less). The list, a connect,
+ * the state: for src/bt.c through src/bt_hw.c. Its zeroed RAM sits in the pool (app.ld) */
+static struct ble_scan_tab bs_tab;
+static uint32_t bs_age;
+void bt_seg_host_poll(void)
+{
+    uint8_t pdu[40];
+    uint16_t rssi;
+    uint8_t n;
+    uint32_t now = bs_now();
+    while ((n = ble_ll_scan_take(pdu, &rssi)) != 0)
+        ble_scan_add(&bs_tab, pdu, n, rssi, now);
+    if (now - bs_age > 1000u) {
+        bs_age = now;
+        ble_scan_age(&bs_tab, now);
+    }
+}
+/* connect to listed device i as the central (advertising and the scan stop: one link): 1 started, 0 i not listed /
+ * not now. From there bt_seg_host_state() follows ble.h's BLE_CS_* */
+uint32_t bt_seg_host_go(uint32_t i)
+{
+    static uint8_t idx[BLE_SCAN_N];
+    struct ble_peer p;
+    const struct ble_found *e;
+    uint32_t n = ble_scan_list(&bs_tab, idx), rc;
+    if (i >= n)
+        return 0;
+    e = &bs_tab.e[idx[i]];
+    ble_zero((uint8_t *)&p, sizeof p);
+    ble_cpy(p.addr, e->addr, 6);
+    p.addr_rand = e->addr_rand;
+    fm1_ble_irqs_hold(1);                     /* (called like ble_enable: its own ble_ll calls hold them too) */
+    rc = (uint32_t)ble_central_connect(&p);
+    fm1_ble_irqs_hold(0);
+    return rc;
+}
+void bt_seg_host_cancel(void)                 /* stop initiating / leave our central link */
+{
+    fm1_ble_irqs_hold(1);
+    ble_central_cancel();
+    fm1_ble_irqs_hold(0);
+}
+/* [1:0] ble_central_state (IDLE/CONNECTING/SETUP/READY), [7:4] ble_central_fail (why the last one ended),
+ * [15:8] its code (the LL reason, the ATT error or the SMP reason); a link lost: IDLE + fail LOST, the scan re-armed
+ * from the app (bt_seg_enable(3) again) */
+uint32_t bt_seg_host_state(void)
+{
+    return (uint32_t)ble_central_state() | (uint32_t)ble_central_fail() << 4 |
+           (uint32_t)ble_central_code() << 8;
+}
+
 void bt_seg_enable(int on)
 {
     fm1_ble_irqs_hold(1);
     fm1_ble_step(on ? FM1_BLE_STEP_ENABLE : FM1_BLE_STEP_SET_OFF);
     if (on != 1)
-        ble_enable(0);                         /* (V10.35) off, or AIR: the advertising / the scan stops first */
-    ble_ll_scan(on == 2);                      /* AIR (2): the scanner, nothing advertised */
+        ble_enable(0);                         /* off, AIR, or HOST: the advertising stops first */
+    ble_ll_scan(on == 2 || on == 3);           /* AIR (2): the scanner, nothing advertised; HOST (3): the scanner,
+                                                * and ble_central_connect takes the link */
     ble_enable(on != 0);
     if (on != 1)
         bs_linked = bt_oq.on = 0;
+    if (on == 3)
+        ble_scan_clear(&bs_tab);
     fm1_ble_irqs_hold(0);
 }
 
@@ -173,21 +213,4 @@ uint32_t bt_seg_status(void)
 {
     return (uint32_t)ble_connected() | (uint32_t)ble_midi_ready() << 1 | (uint32_t)ble_ll_scanning() << 2 |
            (uint32_t)bs_conns << 8;
-}
-
-/* (V10.19) PROX's diagnostics: [15:0] the packets the RSSI hook saw, [31:16] the good packets the link received */
-uint32_t bt_seg_rxdiag(void) { return (bs_rw & 0xFFFFu) | (uint32_t)(ble_hw_stat.rx & 0xFFFFu) << 16; }
-/* (V10.14) the RSSI words since *rd (the newest 16 packets at most: a main loop held up by a flash write loses the
- * older); (V10.18) four words a packet, w[4 * i .. 4 * i + 3] */
-uint32_t bt_seg_rssi(uint16_t *w, uint32_t *rd)
-{
-    uint32_t e = bs_rw, n = e - *rd, i, j;
-    RING_PUBLISH();
-    if (n > 8u)
-        n = 8u;
-    for (i = 0; i < n; i++)
-        for (j = 0; j < 4u; j++)
-            w[4u * i + j] = bs_rq[(e - n + i) & 7u][j];
-    *rd = e;
-    return n;
 }

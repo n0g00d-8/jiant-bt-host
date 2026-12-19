@@ -9,8 +9,11 @@ extern const volatile uint32_t _bt_start[];            /* (app.ld: the segment's
 int bt_seg_start(const uint8_t addr[6]);
 void bt_seg_enable(int on);
 uint32_t bt_seg_status(void);
-uint32_t bt_seg_rssi(uint16_t *w, uint32_t *rd);
-uint32_t bt_seg_rxdiag(void);
+/* (bt-host) the HOST role (the segment, bt_seg.c): the scan's table, a connection out, its state */
+void bt_seg_host_poll(void);
+uint32_t bt_seg_host_go(uint32_t i);
+void bt_seg_host_cancel(void);
+uint32_t bt_seg_host_state(void);
 /* build.py finds this by name and writes the segment's payload length and CRC-32 into the image (a section of its own,
  * after the code: in .rodata it would move the sound's tables, tools/audio_layout.txt 'r' rows) */
 __attribute__((used, section(".rodata.btwant"))) static const volatile uint32_t bt_want[3] = {0x544E5742u, 0u, 0u};   /* BWNT */
@@ -77,5 +80,13 @@ static int bt_hw_start(uint8_t addr[6])
 }
 static void bt_hw_enable(int on) { bt_seg_enable(on); }
 static uint32_t bt_hw_status(void) { return bt_up == BT_RUN ? bt_seg_status() : 0u; }
-static uint32_t bt_hw_rssi(uint16_t *w, uint32_t *rd) { return bt_up == BT_RUN ? bt_seg_rssi(w, rd) : 0u; }
-static uint32_t bt_hw_rxdiag(void) { return bt_up == BT_RUN ? bt_seg_rxdiag() : 0u; }
+/* (bt-host) the segment's RSSI ring and PROX's diagnostics are gone (the 72 KiB segment pays for HOST instead):
+ * the PROX page stays, it just reads nothing */
+static uint32_t bt_hw_rssi(uint16_t *w, uint32_t *rd) { (void)w, (void)rd, (void)bt_up; return 0; }
+static uint32_t bt_hw_rxdiag(void) { return 0; }
+/* the HOST role (MENU > SYSTEM > BLUETOOTH = HOST): every main-loop pass while the radio runs, then the connect,
+ * the state and the cancel — only with the segment checked (bt_up BT_RUN), as every other call into it */
+static void bt_hw_poll(void) { if (bt_up == BT_RUN) bt_seg_host_poll(); }
+static uint32_t bt_hw_go(uint32_t i) { return bt_up == BT_RUN ? bt_seg_host_go(i) : 0u; }
+static void bt_hw_cancel(void) { if (bt_up == BT_RUN) bt_seg_host_cancel(); }
+static uint32_t bt_hw_cstate(void) { return bt_up == BT_RUN ? bt_seg_host_state() : 0u; }

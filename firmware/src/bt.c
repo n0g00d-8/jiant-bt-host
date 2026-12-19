@@ -33,8 +33,14 @@ static uint32_t bt_crumb __attribute__((section(".noinit.zbt")));   /* (after ev
 static int bt_hw_start(uint8_t addr[6]);                /* bt_hw.c: 0 started, 1 the radio's start-up failed, 2 no segment */
 static void bt_hw_enable(int on);
 static uint32_t bt_hw_status(void);
-static uint32_t bt_hw_rssi(uint16_t *w, uint32_t *rd);   /* bt_hw.c: the RSSI words since *rd (V10.14) */
-static uint32_t bt_hw_rxdiag(void);                     /* bt_hw.c: (V10.19) RSSI hook / good packets, 16 bits each */
+static uint32_t bt_hw_rssi(uint16_t *w, uint32_t *rd);   /* (bt-host) always 0: the segment's ring is gone */
+static uint32_t bt_hw_rxdiag(void);                      /* (bt-host) always 0 */
+static void bt_hw_poll(void);                            /* (bt-host) HOST: the scan's reports, the table's age */
+static uint32_t bt_hw_count(void);                       /* BLE-MIDI devices listed */
+static uint32_t bt_hw_dev(uint32_t i, char *name, uint32_t *bars);
+static uint32_t bt_hw_go(uint32_t i);                    /* connect to listed device i as the central */
+static void bt_hw_cancel(void);
+static uint32_t bt_hw_cstate(void);                      /* [1:0] IDLE/CONNECTING/SETUP/READY, [7:4] fail, [15:8] code */
 /* (V10.13) code and constants of the app's own that live in the segment (app.ld .bt: flash 0xEA000, outside the full
  * app slot), cold and never needed by the sound: read or called only once bt_hw_seg() said the segment is this build's
  * (its CRC-32 covers them), or from the segment itself; without it they are missing (MENU > ABOUT's credits), never
@@ -46,6 +52,10 @@ static void bt_hw_enable(int on) { (void)on; }
 static uint32_t bt_hw_status(void) { return 0; }
 static uint32_t bt_hw_rssi(uint16_t *w, uint32_t *rd) { (void)w, (void)rd; return 0; }
 static uint32_t bt_hw_rxdiag(void) { return 0; }
+static void bt_hw_poll(void) { }
+static uint32_t bt_hw_go(uint32_t i) { (void)i; return 0; }
+static void bt_hw_cancel(void) { }
+static uint32_t bt_hw_cstate(void) { return 0; }
 #endif
 #if FELUCCA_BT
 /* (V10.13) a BLE-MIDI message received (bt_seg.c ble_app_midi_in: channel messages, the clock, START CONTINUE STOP) into
@@ -62,8 +72,16 @@ BTAPP_FN void bt_midi_rx(uint32_t pkt)
 }
 #endif
 /* 0 OFF, 1 ON, (V10.35) 2 AIR: [25] bit 0 the radio on, bit 1 AIR (the scanner: no MIDI, every advertisement heard
- * around feeds PROX) */
-static uint32_t bt_get(void) { return BT_ROW[0] == BT_MARK && (BT_ROW[1] & 1u) ? 1u + (BT_ROW[1] >> 1 & 1u) : 0u; }
+ * around feeds PROX); (bt-host) 3 HOST: [25] bit 2, the FM-1 as the central: it scans for BLE-MIDI devices and
+ * connects to one (its MIDI in / out as ADV's does; one link: while connected, no computer can connect here) */
+static uint32_t bt_get(void)
+{
+    if (BT_ROW[0] != BT_MARK)
+        return 0;
+    if (!(BT_ROW[1] & 1u))
+        return BT_ROW[1] & 4u ? 3u : 0u;
+    return BT_ROW[1] & 2u ? 2u : 1u;
+}
 static void bt_set(uint32_t on)
 {
     uint8_t *r = BT_ROW;
@@ -71,7 +89,7 @@ static void bt_set(uint32_t on)
         memset(r, 0, 8);
         r[0] = BT_MARK;
     }
-    r[1] = (uint8_t)((r[1] & ~3u) | (on ? 1u | (on == 2u) << 1 : 0u));
+    r[1] = (uint8_t)((r[1] & ~7u) | (on == 3u ? 4u : on ? 1u | (on == 2u) << 1 : 0u));
 }
 static void bt_start(void)
 {
@@ -86,8 +104,8 @@ static void bt_start(void)
     bt_crumb = BT_CR_START;
     rc = bt_hw_start(BT_ROW + 2);
     bt_crumb = rc ? 0u : BT_CR_RUN;
-    if (!rc && bt_get() == 2u)
-        bt_hw_enable(2);                                /* (V10.35) AIR: the scanner instead of the advertising */
+    if (!rc && bt_get() >= 2u)
+        bt_hw_enable((int)bt_get());                    /* AIR (V10.35) / HOST (bt-host): the scanner at once */
     bt_up = (uint8_t)(rc == 2 ? BT_NOSEG : rc ? BT_FAIL : BT_RUN);
     if (rc == 2)
         seg_missing();                                  /* (V10.7.10: what to do, not NO SEG alone) */
@@ -122,6 +140,12 @@ static const char *bt_vname(uint32_t v)
     if (bt_up != BT_RUN)
         return bt_up == BT_NOSEG ? "MISSING" : bt_up == BT_FAIL ? "FAILED" : "ON";   /* (V10.7.10: was NO SEG; REINSTALL
                                                          * is wider than a card's value, 54 px of 49) */
+    if (v == 3u) {                                        /* (bt-host) HOST: SCAN, a link coming up, CONN, or the last
+                                                         * failure: E + the fail nibble */
+        uint32_t c = bt_hw_cstate(), s = c & 3u, f = c >> 4 & 15u;
+        str_cpy(bt_val, s == 3u ? "CONN" : s ? "LINK" : f ? "SCAN!" : "SCAN", sizeof bt_val);
+        return bt_val;
+    }
     str_cpy(bt_val, v == 2u ? "AIR" : st & 1u ? "CONN" : "ADV", sizeof bt_val);
     if (v == 2u)
         return bt_val;
@@ -281,10 +305,41 @@ BTAPP_FN static void bt_prox_tick(void)
     bt_prox_feed(w, n, bt_get() && (bt_hw_status() & 5u), fm1_ms);   /* (a central's link, or AIR's scan) */
 }
 static uint32_t bt_prox_ok(void) { return bt_up == BT_RUN && bt_get(); }   /* (the PROX page opens: ui_menu.c) */
+/* (bt-host) HOST's policy, cold: in the segment (BTAPP_FN), run only while the radio runs. Scan, and connect to the
+ * BLE-MIDI device listed first; a device given up on or lost: try the next one of the list 3 s later, the scan re-armed
+ * when the last attempt is over. READY: the link runs on its own (ble_midi_ready, the MIDI path as ADV's) */
+static struct { uint32_t t_try; uint8_t pick; } bh;
+BTAPP_FN static void bt_host_tick(void)
+{
+    uint32_t c = bt_hw_cstate(), s = c & 3u;
+    bt_hw_poll();                                       /* the scan's reports into the table, the table's age */
+    if (s == 3u) {                                      /* READY: nothing to do until it is gone */
+        bh.pick = 0;
+        return;
+    }
+    if (s == 1u || s == 2u) {                           /* CONNECTING / SETUP: give up after 10 s (a peer that stops
+                                                         * mid-handshake: its LL timeout is up to 32 s) */
+        if (fm1_ms - bh.t_try > 10000u)
+            bt_hw_cancel();
+        return;
+    }
+    if (fm1_ms - bh.t_try < 3000u)
+        return;
+    bh.t_try = fm1_ms;
+    if (c >> 4 & 15u)                                   /* the last attempt failed (NEED_PAIR, GATT, LOST ..):
+                                                         * the next one of the list */
+        bh.pick = (uint8_t)(bh.pick + 1u);
+    if (!bt_hw_go(bh.pick))
+        bt_hw_enable(3);                                /* nothing listed / not now: the scan again, from the top */
+}
 static void bt_tick(void)                               /* main loop: the saved ON, once the music is stopped */
 {
     if (!bt_up && bt_get() && !song.playing && fm1_ms > 3000u)
         bt_start();
-    if (bt_up == BT_RUN)
-        bt_prox_tick();                                 /* (V10.14) PROX */
+    if (bt_up == BT_RUN) {
+        if (bt_get() == 3u)
+            bt_host_tick();
+        else
+            bt_prox_tick();                             /* (V10.14) PROX */
+    }
 }

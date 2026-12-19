@@ -50,7 +50,7 @@ BLE_API uint8_t ble_central_state(void) { return bcen.st; }
 BLE_API uint8_t ble_central_fail(void) { return bcen.fail; }
 BLE_API uint8_t ble_central_code(void) { return bcen.code; }
 
-BLE_API int ble_central_connect(const struct ble_peer *p)
+BLE_API __attribute__((noinline)) int ble_central_connect(const struct ble_peer *p)
 {
     if (!ble_ll_connect(p->addr, p->addr_rand))
         return 0;
@@ -64,7 +64,7 @@ BLE_API int ble_central_connect(const struct ble_peer *p)
     return 1;
 }
 
-BLE_API void ble_central_cancel(void)
+BLE_API __attribute__((noinline)) void ble_central_cancel(void)
 {
     if (ble_ll_initiating()) {
         ble_ll_connect_cancel();

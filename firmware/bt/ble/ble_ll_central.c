@@ -69,7 +69,7 @@ BLE_API void ble_ll_hw_adv_report(const uint8_t *pdu, uint8_t len, uint16_t rssi
     bscan.w++;
 }
 
-BLE_API uint8_t ble_ll_scan_take(uint8_t *pdu, uint16_t *rssi)
+BLE_API __attribute__((noinline)) uint8_t ble_ll_scan_take(uint8_t *pdu, uint16_t *rssi)
 {
     uint32_t i;
     uint8_t n;
