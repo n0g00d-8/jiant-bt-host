@@ -47,10 +47,10 @@ static inline void *fl_far(void *p) { void *volatile q = p; return q; }
 #define FL_VBANK_LO     0x000E7000u                /* (JIANT 0.6.11, Felucca 1.4.1) the FM6 voice bank (fm6_vbank.c), */
 #define FL_VBANK_HI     0x000E8000u                /* the sector above (below the stock OTA's VM backup, 0xE8000) */
 /* (V10.11) 0xE8000..0xE9FFF the stock firmware's VM (the radio's RF trims, its BT address: kept, never written);
- * 0xEA000..0xFBFFF (72 KiB) reserved for the Bluetooth segment (docs/BLE_FEASIBILITY.md: the BLE stack linked with
+ * 0xEA000..0xFCFFF (76 KiB) reserved for the Bluetooth segment (docs/BLE_FEASIBILITY.md: the BLE stack linked with
  * JIANT, run from flash there). Nothing of the app writes either: they are outside FL_RANGE_OK below */
 #define FL_EXT_LO       0x000EA000u
-#define FL_EXT_HI       0x000FC000u
+#define FL_EXT_HI       0x000FD000u
 /* (seg2) 0xC8000..0xCFFFF (32 KiB, the first half of the old songs 7-8 / drum sample bank reserve): the second code
  * segment (src/seg2.c, app.ld C2SEG), cold main-loop code run in place through the plain window as the Bluetooth
  * segment is; written only by the update loader (firmware/loader). The app never erases or programs it: it is cut out
